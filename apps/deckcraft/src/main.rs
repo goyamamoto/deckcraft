@@ -26,7 +26,13 @@ mod control_server;
 mod display;
 #[cfg(any(target_os = "windows", test))]
 mod graphics;
+<<<<<<< HEAD
 mod launch_profile;
+||||||| parent of decd6eaa (fix(macos): say why Finder can't make DeckCraft the default app (#1305))
+=======
+#[cfg(any(target_os = "macos", test))]
+mod install_location;
+>>>>>>> decd6eaa (fix(macos): say why Finder can't make DeckCraft the default app (#1305))
 mod logging;
 #[cfg(target_os = "macos")]
 mod mac_menu;
@@ -520,6 +526,7 @@ fn main() -> eframe::Result {
             // Once for the egui context, which every presentation window's viewport shares (the
             // hooks key their state by viewport).
             deckcraft_ui_egui::install_ime_pass_hooks(&cc.egui_ctx);
+<<<<<<< HEAD
             // Japanese editing tags typed Japanese `ja-JP` and draws Han text without a language
             // the Japanese way.
             let east_asian = east_asian_editing();
@@ -539,6 +546,36 @@ fn main() -> eframe::Result {
                 app.session.set_region(region.clone());
                 if recovery {
                     app.session.recovery_dir = app_dirs::recovery_dir();
+||||||| parent of decd6eaa (fix(macos): say why Finder can't make DeckCraft the default app (#1305))
+            let mut app = SlideApp::new(Session::new(), services());
+            load_prefs(&mut app);
+            app.enable_update_checks();
+            // AutoRecover: reopen what a previous run left unsaved, then keep it current.
+            if std::env::var_os("DECKCRAFT_NO_RECOVERY").is_none() {
+                app.session.recovery_dir = deckcraft_engine::recovery::default_dir();
+                if let Ok(v) = app.session.execute("file.recovery.open", &serde_json::json!({}))
+                    && let Some(n) = v.get("opened").and_then(|o| o.as_array()).map(Vec::len).filter(|n| *n > 0)
+                {
+                    app.set_status(format!("Recovered {n} unsaved presentation{} from the last session", if n == 1 { "" } else { "s" }));
+=======
+            let mut app = SlideApp::new(Session::new(), services());
+            load_prefs(&mut app);
+            app.enable_update_checks();
+            // Finder can't make an app the default for a file type while it runs from a disk image
+            // or a quarantine location (#1305). The recovery notice below
+            // replaces it: unsaved work matters more.
+            #[cfg(target_os = "macos")]
+            if let Some(m) = std::env::current_exe().ok().and_then(|exe| install_location::check(&exe)) {
+                app.set_status(m.message());
+            }
+            // AutoRecover: reopen what a previous run left unsaved, then keep it current.
+            if std::env::var_os("DECKCRAFT_NO_RECOVERY").is_none() {
+                app.session.recovery_dir = deckcraft_engine::recovery::default_dir();
+                if let Ok(v) = app.session.execute("file.recovery.open", &serde_json::json!({}))
+                    && let Some(n) = v.get("opened").and_then(|o| o.as_array()).map(Vec::len).filter(|n| *n > 0)
+                {
+                    app.set_status(format!("Recovered {n} unsaved presentation{} from the last session", if n == 1 { "" } else { "s" }));
+>>>>>>> decd6eaa (fix(macos): say why Finder can't make DeckCraft the default app (#1305))
                 }
                 app.integrated_titlebar = cfg!(target_os = "macos");
                 app
