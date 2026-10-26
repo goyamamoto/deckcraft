@@ -32,7 +32,7 @@ pub fn status_bar(app: &mut SlideApp, ui: &mut Ui) {
         let lang_name = shown_language_name(ui.ctx(), &lang);
         let name = if no_proof { crate::i18n::fmt(tl!("{language} (not checked)"), &[("language", &lang_name)]) } else { lang_name };
         // Transient status message: kept in English (the control channel reads it), shown translated.
-        let msg = app.fresh_status();
+        let msg = app.shown_status();
         let mut right = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(Rect::from_min_max(rect.min, pos2(rect.max.x - 8.0, rect.max.y)))
