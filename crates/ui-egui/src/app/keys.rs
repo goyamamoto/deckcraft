@@ -52,6 +52,10 @@ impl SlideApp {
 
     /// Keyboard and clipboard for the slide (with nothing or the document window focused).
     pub(super) fn keyboard(&mut self, ctx: &egui::Context) {
+        // egui's own Ctrl+=/Ctrl+- zoom acts on the same keys as Subscript and Superscript, changing
+        // the zoom factor for a frame before `ui_setup` puts it back (the screen twitches). The app
+        // has its own zoom commands.
+        ctx.options_mut(|o| o.zoom_with_keyboard = false);
         let mut events = ctx.input(|i| i.events.clone());
         if crate::framework::window_escape(ctx) {
             events.push(crate::framework::ESCAPE_PRESS);
