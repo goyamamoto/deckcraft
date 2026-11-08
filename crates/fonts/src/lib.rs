@@ -23,7 +23,7 @@ pub use cjk::{CjkLocale, default_cjk_locale, set_default_cjk_locale};
 pub use fallback::{bundled_families, covers_cluster, is_emoji_cluster, ligature_carets};
 pub use fontdb::{
     FALLBACK_FAMILY, FaceRef, FontDb, FontFace, LAST_RESORT_FAMILY, LocalName, MISSING_FONT_FAMILY, base_style, bundled, fold_compact,
-    fold_font_name, name_language_matches, substitutes, system_font_dirs,
+    fold_font_name, is_monospace_family, name_language_matches, substitutes, system_font_dirs,
 };
 pub use harfrust::Feature;
 use harfrust::Tag;

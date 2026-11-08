@@ -116,6 +116,7 @@ impl SlideApp {
             control_inbox: Vec::new(),
             view_number: None,
             menu_bar_installed: false,
+            host_start: None,
             ime_tracker: egui::ime_context::ImeContextTracker::new(),
             ime_pending: None,
             ime_frame_viewport: None,
