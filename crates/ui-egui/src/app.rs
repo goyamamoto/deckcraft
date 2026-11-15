@@ -96,6 +96,7 @@ impl SlideApp {
             framework_dialogs: craft_ui::dialog::DialogHost::new(),
             framework_host: crate::framework::host(),
             pending_copy: None,
+            paste_request: None,
             capture: capture::Capture::default(),
             styled: false,
             restyle: true,

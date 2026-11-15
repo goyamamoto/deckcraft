@@ -541,8 +541,13 @@ fn main() -> eframe::Result {
             // opens windows, each with the same desktop services and a blank session. AutoRecover
             // writes every window's unsaved presentations to the one recovery folder (the launch
             // profile's, `app_dirs`).
+            let paste_ctx = cc.egui_ctx.clone();
             let new_app = move || {
                 let mut app = SlideApp::new(Session::new(), services(native_wayland));
+                // Paste on the ribbon and in the menus reads the system clipboard, as Ctrl+V does
+                // (#2128); the command goes to the viewport whose pass asks, this window's.
+                let ctx = paste_ctx.clone();
+                app.services.request_paste = Some(Box::new(move || ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste)));
                 app.session.set_east_asian_editing(east_asian);
                 app.session.set_region(region.clone());
                 #[cfg(target_os = "macos")]
