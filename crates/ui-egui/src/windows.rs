@@ -787,6 +787,15 @@ impl Host {
         }
     }
 
+    /// Start every window's ready update (`SlideApp::start_pending_update`): the app is exiting,
+    /// and the update's helper installs it once the process has gone. Desktop only, as the updater is.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn start_pending_updates(&mut self) {
+        for w in &mut self.windows {
+            w.app.start_pending_update();
+        }
+    }
+
     fn quit_next(&mut self, ctx: &egui::Context) {
         loop {
             let Some(w) = self.windows.iter_mut().find(|w| !w.closing) else {

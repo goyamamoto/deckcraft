@@ -185,7 +185,7 @@ pub(super) fn shape_format(app: &mut SlideApp, ui: &mut Ui) {
             }
         });
     });
-    group(ui, "WordArt Styles", Icon::TextEffects, |ui| {
+    group(ui, "Decorative Text Styles", Icon::TextEffects, |ui| {
         rows(ui, |ui| {
             let (main, arrow) = small_button_ex(ui, Icon::TextFill, "Text Fill", sel, false, true);
             if let Some(arrow) = arrow {

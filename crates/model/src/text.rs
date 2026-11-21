@@ -124,6 +124,9 @@ pub struct BodyProps {
     pub compat_ln_spc: Option<bool>,
     pub vert_overflow: Option<TextOverflow>,
     pub horz_overflow: Option<TextOverflow>,
+    /// Unmodelled 3-D XML on the text body (`a:scene3d`, `a:sp3d`, `a:flatTx`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub raw3d: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -187,6 +190,9 @@ impl BodyProps {
         self.compat_ln_spc = self.compat_ln_spc.or(p.compat_ln_spc);
         self.vert_overflow = self.vert_overflow.or(p.vert_overflow);
         self.horz_overflow = self.horz_overflow.or(p.horz_overflow);
+        if self.raw3d.is_none() {
+            self.raw3d.clone_from(&p.raw3d);
+        }
     }
 }
 
@@ -506,7 +512,9 @@ pub struct RunProps {
     /// `lang="ja-JP" altLang="en-US"` for text typed with a Japanese input method).
     #[serde(deserialize_with = "bounded_language")]
     pub alt_lang: Option<String>,
-    /// `kumimoji`: the run was set with East Asian composition rules; kept for round trip.
+    /// `kumimoji`: the run was set with East Asian composition rules; kept for round trip. Left
+    /// out of the JSON when unset, so a deck without it saves as upstream DeckCraft saves it.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub kumimoji: Option<bool>,
     pub shadow: Option<crate::style::Shadow>,
     /// `a:innerShdw` on the run. Outer shadow stays in `shadow`.

@@ -1,6 +1,6 @@
 # Localization parity with PowerPoint
 
-> **Last reviewed:** 2026-10-24 · **Last updated:** 2026-10-30 · **Change:** minor (upstream's proofing language for the whole presentation merged with the Japanese work: `format.languageAll` and `format.language` with nothing selected both documented; previous: major, interface catalogs through craft-i18n, Japanese interface, Japanese text laid out as PowerPoint for Mac lays it out; previous: minor, opt-in native LXGW WenKai Lite fallback and interface CJK tests, local implementation only, managed validation pending; previous: minor, one proofing language for the whole presentation; previous: minor, IME composition underlined in table cells; previous: minor, IME composition and CJK interface text, #101; previous: major, created) · **Target:** Microsoft PowerPoint for Mac 16.113 (Microsoft 365)
+> **Last reviewed:** 2026-10-24 · **Last updated:** 2026-11-21 · **Change:** minor (upstream's Serbian in Cyrillic and Latin merged with the Japanese work; previous: minor, upstream's proofing language for the whole presentation merged with the Japanese work: `format.languageAll` and `format.language` with nothing selected both documented; previous: major, interface catalogs through craft-i18n, Japanese interface, Japanese text laid out as PowerPoint for Mac lays it out; previous: minor, opt-in native LXGW WenKai Lite fallback and interface CJK tests, local implementation only, managed validation pending; previous: minor, one proofing language for the whole presentation; previous: minor, IME composition underlined in table cells; previous: minor, IME composition and CJK interface text, #101; previous: major, created) · **Target:** Microsoft PowerPoint for Mac 16.113 (Microsoft 365)
 
 DeckCraft's interface is drawn through the [craft-i18n](https://github.com/storytold/craft-i18n)
 catalogs (`crates/ui-egui/src/i18n`): strings stay English in the code and are looked up when the
@@ -113,18 +113,27 @@ Not yet the same:
 ## Proofing languages
 
 PowerPoint checks spelling in dozens of languages and lets each run carry a proofing language.
-DeckCraft keeps `a:rPr/@lang` on round trip but its spelling check is a small English list of
-common misspellings (`crates/engine/src/cmd/review.rs`); see [gaps.md](gaps.md#proofing-spelling-thesaurus-autocorrect).
+DeckCraft keeps `a:rPr/@lang` on round trip and checks each run in its own language against the
+Hunspell dictionaries installed on the system (`crates/engine/src/spell.rs`), falling back to a
+built-in list of common English misspellings when there is none (`review.spelling`); see
+[gaps.md](gaps.md#proofing-spelling-thesaurus-autocorrect).
 Review › Language sets the proofing language of the selected text or, with *Whole presentation*,
 of every text in the file and the default for new text (`format.languageAll`).
 With nothing selected, `format.language` sets only the default language for new text (`a:defPPr`,
 the language the status bar shows then) and writes the old default on the text that had it by
 inheritance, so a Japanese deck switched to English keeps its Japanese text Japanese.
+in its language, so fonts draw their forms for it (OpenType `locl`: the Serbian б, г, д, п, т).
+Serbian is offered in both scripts (`sr-Cyrl-RS`, `sr-Latn-RS`). The run's language tag picks the
+dictionary, and only one in the script the tag names: LibreOffice's `sr` and `sr-Latn`, Hunspell's
+`sr_RS` and `sr_Latn_RS`, Fedora's `sr_RS@latin`, and the Serbo-Croatian `sh_RS`/`sh_YU` for Latin.
+A dictionary of the other script would flag every word, so it is never used.
 
 ## Revision history
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-11-21 | minor | Merged upstream's Serbian (Cyrillic and Latin) proofing with the Japanese work |
+| 2026-10-31 | minor | Review › Language offers Serbian (Cyrillic and Latin); each run's language tag picks a dictionary in the script it names |
 | 2026-10-30 | minor | Merged upstream's whole-presentation proofing language with the Japanese work: Review › Language's *Whole presentation* (`format.languageAll`) and `format.language` with nothing selected (the default for new text; existing text keeps its language) are both described |
 | 2026-10-24 | major | Interface catalogs through craft-i18n; Japanese interface (~91% of ~1,625 strings, the rest content); ribbon groups fold to fit translations; Japanese text measured against PowerPoint for Mac and matched (justification, kinsoku, fonts, dates, vertical text, IME) |
 | 2026-10-24 | minor | Local 0.37 candidate adds an opt-in native LXGW WenKai Lite glyph fallback and CJK interface-test coverage. This records local implementation only: managed tests, formatting, clippy, wasm-size and native GUI qualification remain pending. Browser font budget and uniform Chinese typography are unchanged. |
