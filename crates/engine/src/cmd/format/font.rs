@@ -45,27 +45,31 @@ pub(super) fn subscript(s: &mut Session, p: &Value) -> Result<Value> {
     format_run(s, &move |r| r.baseline = Some(if v { -0.25 } else { 0.0 }))
 }
 
-/// A font name parameter: absent, or a non-blank string of at most 200 characters (trimmed).
+/// A typeface name from `key`: trimmed, and the length `format.fontDialog` allows.
+///
+/// Absent or null, it is `None`, so a call that leaves a script out keeps that typeface. Present
+/// but not a string is refused: `{"family": "Lato", "eastAsia": 42}` used to set the Latin
+/// typeface, leave the East Asian one alone and report success.
 fn font_name(p: &Value, cmd: &str, key: &str) -> Result<Option<String>> {
-    match p.get(key) {
-        None => Ok(None),
-        Some(Value::String(s)) => {
-            let t = s.trim();
-            if t.is_empty() || t.chars().count() > 200 {
-                return Err(bad(cmd, format!("`{key}` must be 1–200 characters")));
-            }
-            Ok(Some(t.to_string()))
-        }
-        Some(_) => Err(bad(cmd, format!("`{key}` must be a string"))),
+    let v = match p.get(key) {
+        None | Some(Value::Null) => return Ok(None),
+        Some(v) => v.as_str().ok_or_else(|| bad(cmd, format!("`{key}` is not a typeface name: {v}")))?,
+    };
+    let t = v.trim();
+    if t.is_empty() || t.chars().count() > 200 {
+        return Err(bad(cmd, format!("`{key}` must be 1-200 characters")));
     }
+    Ok(Some(t.to_string()))
 }
 
-/// The East Asian font parameter (`eastAsian`, or its alias `ea`).
+/// The East Asian font parameter: `eastAsia`, or its aliases `eastAsian` and `ea`.
 fn east_asian_param(p: &Value, cmd: &str) -> Result<Option<String>> {
-    match font_name(p, cmd, "eastAsian")? {
-        Some(f) => Ok(Some(f)),
-        None => font_name(p, cmd, "ea"),
+    for key in ["eastAsia", "eastAsian", "ea"] {
+        if let Some(f) = font_name(p, cmd, key)? {
+            return Ok(Some(f));
+        }
     }
+    Ok(None)
 }
 
 /// Is `family` an East Asian (Japanese, Chinese or Korean) font, which PowerPoint applies to East
@@ -94,14 +98,16 @@ pub(crate) fn is_east_asian_family(family: &str) -> bool {
 
 /// Home ▸ Font: as in PowerPoint, picking an East Asian font sets both the Latin and the East
 /// Asian font (`a:latin`, `a:ea`), so Japanese text takes it too, while picking a Latin font
-/// leaves the East Asian text's font alone. `eastAsian` sets only the East Asian font, as the
-/// Font dialog's Asian text font box does.
+/// leaves the East Asian text's font alone. `eastAsia` sets only the East Asian font, as the
+/// Font dialog's Asian text font box does, and `complexScript` the complex-script one (`a:cs`):
+/// a run carries a typeface per script (ECMA-376 §21.1.2.3). Fonts not given keep their value.
 pub(super) fn font(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "format.font";
     let family = font_name(p, CMD, "family")?;
     let east_asian = east_asian_param(p, CMD)?;
+    let cs = font_name(p, CMD, "complexScript")?;
     if family.is_none() && east_asian.is_none() {
-        return Err(bad(CMD, "missing `family` (or `eastAsian`)"));
+        return Err(bad(CMD, "missing `family` (or `eastAsia`)"));
     }
     let ea = east_asian.or_else(|| family.clone().filter(|f| is_east_asian_family(f)));
     format_run(s, &move |r| {
@@ -111,6 +117,9 @@ pub(super) fn font(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(f) = &ea {
             r.font_ea = Some(f.clone());
         }
+        if let Some(f) = &cs {
+            r.font_cs = Some(f.clone());
+        }
     })
 }
 
@@ -119,12 +128,18 @@ pub(super) fn size(s: &mut Session, p: &Value) -> Result<Value> {
     format_run(s, &move |r| r.size = Some(v))
 }
 
-/// PowerPoint's font size list (grow/shrink steps through it).
-pub const SIZES: [f64; 20] = [8.0, 9.0, 10.0, 10.5, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0, 28.0, 32.0, 36.0, 40.0, 44.0, 48.0, 54.0, 60.0, 66.0];
+/// PowerPoint's font size list, as the Font Size box lists it (grow/shrink steps through it).
+pub const SIZES: [f64; 24] =
+    [8.0, 9.0, 10.0, 10.5, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0, 28.0, 32.0, 36.0, 40.0, 44.0, 48.0, 54.0, 60.0, 66.0, 72.0, 80.0, 88.0, 96.0];
 
+/// Grow steps up the list, then 8 points at a time past its top; shrink steps back down the same
+/// way. A size past the top used to shrink straight to 66 (#2059).
 fn step(cur: f64, up: bool) -> f64 {
+    let top = SIZES[SIZES.len() - 1];
     if up {
         SIZES.iter().copied().find(|v| *v > cur + 0.01).unwrap_or((cur + 8.0).min(4000.0))
+    } else if cur - 0.01 > top {
+        (cur - 8.0).max(top)
     } else {
         SIZES.iter().rev().copied().find(|v| *v < cur - 0.01).unwrap_or((cur - 1.0).max(1.0))
     }
@@ -172,6 +187,7 @@ pub(super) fn color(s: &mut Session, p: &Value) -> Result<Value> {
             edit_shapes(s, &json!({"ids": charts}), "format.color", |sh| {
                 if let ShapeKind::Chart(ch) = &mut sh.kind {
                     ch.text_color = Some(tc.clone());
+                    ch.legend_entries.iter_mut().for_each(|e| e.color = None);
                     ch.raw = None;
                 }
                 Ok(())

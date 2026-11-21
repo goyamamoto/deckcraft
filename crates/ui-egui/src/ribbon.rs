@@ -121,7 +121,7 @@ fn contextual(app: &SlideApp) -> Vec<&'static str> {
         v.push("Layout");
     }
     if deckcraft_engine::cmd::smartart::selected(st).is_some() {
-        v.push("SmartArt Design");
+        v.push(DIAGRAM_TAB_ID);
     }
     if shapes.iter().any(|s| matches!(s.kind, ShapeKind::Chart(_))) {
         v.push("Chart Design");
@@ -136,10 +136,13 @@ fn contextual(app: &SlideApp) -> Vec<&'static str> {
 /// use. Only the tab strip shows them translated ([`tab_label`]).
 pub const TABS: [&str; 10] = ["Home", "Insert", "Draw", "Design", "Transitions", "Animations", "Slide Show", "Record", "Review", "View"];
 
+// This is an existing saved/control-channel key, not the displayed label.
+const DIAGRAM_TAB_ID: &str = "SmartArt Design";
+
 /// A ribbon tab's name as the tab strip paints it: `tab` (an id from [`TABS`] or a contextual tab)
-/// in the interface language.
+/// in the interface language. The diagram tab keeps its old id and shows "Diagram Design".
 pub fn tab_label(tab: &str) -> &str {
-    crate::i18n::tc("tab", tab)
+    crate::i18n::tc("tab", if tab == DIAGRAM_TAB_ID { "Diagram Design" } else { tab })
 }
 
 /// Tab row and the ribbon card.
@@ -567,3 +570,13 @@ mod inktoshape_tests;
 
 #[cfg(test)]
 mod picture_styles_tests;
+
+#[cfg(test)]
+mod feature_name_tests {
+    #[test]
+    fn diagram_tab_keeps_its_saved_identity() {
+        assert_eq!(super::DIAGRAM_TAB_ID, "SmartArt Design");
+        assert_eq!(super::tab_label(super::DIAGRAM_TAB_ID), "Diagram Design");
+        assert_eq!(super::tab_label("Home"), "Home");
+    }
+}

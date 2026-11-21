@@ -346,21 +346,17 @@ pub fn master_text_pieces(pres: &Presentation, m: &deckcraft_model::Master, pape
     let (kx, ky) = (paper.0 / pres.notes_size.width.max(1.0), paper.1 / pres.notes_size.height.max(1.0));
     let mut out = vec![];
     for pt in deckcraft_render::place_master_texts(pres, m, n) {
+        let mut para_chars: HashMap<usize, Vec<char>> = HashMap::new();
         for run in &pt.layout.runs {
             let Some(g) = run.glyphs.first() else { continue };
             // The paragraph as laid out (fields filled in, line breaks counted), which the run's
-            // character range indexes; a line break reads as a newline.
-            let text: String = pt
-                .layout
-                .texts
-                .get(run.para)
-                .map(String::as_str)
-                .unwrap_or_default()
-                .chars()
-                .skip(run.chars.0)
-                .take(run.chars.1.saturating_sub(run.chars.0))
-                .map(|c| if c == '\u{b}' { '\n' } else { c })
-                .collect();
+            // character range indexes, gathered once per paragraph (a long one wraps into many
+            // runs); a line break reads as a newline.
+            let chars = para_chars.entry(run.para).or_insert_with(|| {
+                pt.layout.texts.get(run.para).map(|t| t.chars().map(|c| if c == '\u{b}' { '\n' } else { c }).collect()).unwrap_or_default()
+            });
+            let (a, b) = (run.chars.0.min(chars.len()), run.chars.1.min(chars.len()));
+            let text: String = chars.get(a..b.max(a)).unwrap_or_default().iter().collect();
             if text.trim().is_empty() {
                 continue;
             }
@@ -546,6 +542,9 @@ impl Backdrops {
 /// Most pixels one slide raster may have; it is RGBA, and the backdrop and the content are two rasters.
 const MAX_RASTER_PIXELS: f64 = 64_000_000.0;
 
+/// Most ruled note lines one handout area gets (a letter page holds about 30).
+const MAX_NOTE_LINES: usize = 500;
+
 /// Render scale for a slide of `slide` units drawn `box_width` points wide at `dpi`, with the total pixel count capped.
 fn raster_scale(box_width: f64, slide: (f64, f64), dpi: f64) -> f64 {
     let scale = (box_width / 72.0 * dpi.clamp(36.0, 600.0)) / slide.0;
@@ -631,24 +630,21 @@ impl Exporter<'_> {
         if visible {
             decos(s, pt, at, true);
         }
+        // Each paragraph's characters, gathered once: a long paragraph wraps into many runs.
+        let mut para_chars: HashMap<usize, Vec<char>> = HashMap::new();
         for run in &pt.layout.runs {
             let Some(&(_, x0, y0)) = run.glyphs.first() else { continue };
             if !run.size.is_finite() || run.size <= 0.0 {
                 continue;
             }
             // The paragraph as laid out (fields filled in, line breaks counted), which the run's
-            // character range indexes; a line break reads as a newline.
-            let text: String = pt
-                .layout
-                .texts
-                .get(run.para)
-                .map(String::as_str)
-                .unwrap_or_default()
-                .chars()
-                .skip(run.chars.0)
-                .take(run.chars.1.saturating_sub(run.chars.0))
-                .map(|c| if c == '\u{b}' { '\n' } else { c })
-                .collect();
+            // character range indexes, gathered once per paragraph (a long one wraps into many
+            // runs); a line break reads as a newline.
+            let chars = para_chars.entry(run.para).or_insert_with(|| {
+                pt.layout.texts.get(run.para).map(|t| t.chars().map(|c| if c == '\u{b}' { '\n' } else { c }).collect()).unwrap_or_default()
+            });
+            let (a, b) = (run.chars.0.min(chars.len()), run.chars.1.min(chars.len()));
+            let text: String = chars.get(a..b.max(a)).unwrap_or_default().iter().collect();
             // A bullet or number has no characters of its own: drawn, but it carries no text.
             let bullet = run.cells.is_empty();
             if text.trim().is_empty() && !(visible && bullet) {
@@ -758,20 +754,26 @@ impl Exporter<'_> {
 
     /// Ruled lines for handwritten notes (3-per-page handouts).
     fn note_lines(&self, s: &mut Surface, r: Rect) {
-        let mut y = r.y0 + 18.0;
+        // Counted, not stepped: at huge coordinates adding 22 leaves y unchanged, and a huge page
+        // would want millions of rules.
+        let first = r.y0 + 18.0;
+        let count = ((r.y1 - first) / 22.0).floor() + 1.0;
+        if count.is_nan() || count < 1.0 {
+            return;
+        }
         s.set_stroke(Some(krilla::paint::Stroke {
             paint: krilla::color::rgb::Color::new(0xB0, 0xB0, 0xB0).into(),
             width: 0.5,
             ..Default::default()
         }));
-        while y <= r.y1 {
+        for i in 0..(count.min(MAX_NOTE_LINES as f64) as usize) {
+            let y = first + 22.0 * i as f64;
             let mut p = kurbo::BezPath::new();
             p.move_to((r.x0, y));
             p.line_to((r.x1, y));
             if let Some(path) = to_path(&p) {
                 s.draw_path(&path);
             }
-            y += 22.0;
         }
         s.set_stroke(None);
     }

@@ -80,7 +80,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Font",
             ["Home", "Font"],
             None,
-            "{family?, eastAsian? (alias ea)} — family sets the Latin font, and an East Asian family (Japanese, Chinese or Korean: a CJK name, or an installed face with kana, ideographs or Hangul) the East Asian font too; eastAsian sets only the East Asian font (+mn-ea/+mj-ea or a family). At least one is required",
+            "{family?, eastAsia? (aliases eastAsian, ea), complexScript?} — family sets the Latin font (`a:latin`), and an East Asian family (Japanese, Chinese or Korean: a CJK name, or an installed face with kana, ideographs or Hangul) the East Asian font (`a:ea`) too; eastAsia sets only the East Asian font (+mn-ea/+mj-ea or a family), complexScript the complex-script font (`a:cs`). Fonts not given are left alone; family or eastAsia is required",
             has_text_or_shapes,
             font
         ),
@@ -91,7 +91,7 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!(
             "format.textTransparency",
             "Text Transparency",
-            ["Shape Format", "WordArt Styles"],
+            ["Shape Format", "Decorative Text Styles"],
             None,
             "{value: 0..1} — 0 opaque, 1 invisible; keeps the text's colour (inherited colours included)",
             has_text_or_shapes,
@@ -149,7 +149,7 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!(
             "format.textOutline",
             "Text Outline",
-            ["Shape Format", "WordArt Styles"],
+            ["Shape Format", "Decorative Text Styles"],
             None,
             "{color?, width?: pt} (no color = none)",
             has_text_or_shapes,
@@ -158,7 +158,7 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!(
             "format.textWarp",
             "Text Transform",
-            ["Shape Format", "WordArt Styles"],
+            ["Shape Format", "Decorative Text Styles"],
             None,
             "{preset: a prstTxWarp name or none, adj?: [finite raw guide values, at most 8]} — none clears the transform; omitted adj uses the preset's defaults",
             has_text_or_shapes,
