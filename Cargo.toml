@@ -16,7 +16,8 @@ repository = "https://github.com/storytold/deckcraft"
 # DeckCraft-ja: craft-opc, craft-cfb, craft-xml, craft-drawingml, craft-pptx and craft-metafile come
 # from goyamamoto/craft-libs (branch deckcraft-ja: upstream's 8048f8ef with the Japanese PPTX round
 # trip — kinsoku, kumimoji, axis-title direction, equation run formatting — and vertical metafile
-# fonts). Move the rev with upstream's pins.
+# fonts). Move the rev with upstream's pins (upstream's craft-metafile f428c3d is older than 8048f8ef,
+# so the fork already has it).
 # OPC part-name primitives and package reader/writer.
 craft-opc = { git = "https://github.com/goyamamoto/craft-libs", rev = "c4b3ce7a57c7807843498bb030878a578a3139f3", version = "0.1.0" }
 # Compound File Binary directory reads (password-protected deck detection).

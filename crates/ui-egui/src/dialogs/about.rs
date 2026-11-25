@@ -20,7 +20,7 @@ pub fn about(_app: &mut SlideApp, ui: &mut Ui) {
     ui.vertical_centered(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(64.0, 64.0), Sense::hover());
         paint_logo(ui.painter(), r);
-        ui.label(egui::RichText::new("DeckCraft").font(theme::bold(22.0)));
+        ui.label(egui::RichText::new(crate::flavor::app_name()).font(theme::bold(22.0)));
         ui.label(egui::RichText::new(version_line()).color(t.text_dim));
         ui.add_space(6.0);
         ui.label(tl!("Presentations and slide shows, rebuilt from scratch in pure Rust."));
@@ -39,7 +39,7 @@ pub fn about(_app: &mut SlideApp, ui: &mut Ui) {
 /// `cargo xtask version`); the release workflow sets `DECKCRAFT_BUILD_SHA` /
 /// `DECKCRAFT_BUILD_DATE` at build time.
 pub fn version_line() -> String {
-    let mut s = i18n::fmt(tl!("Version {version}"), &[("version", env!("CARGO_PKG_VERSION"))]);
+    let mut s = i18n::fmt(tl!("Version {version}"), &[("version", crate::flavor::version())]);
     let sha = option_env!("DECKCRAFT_BUILD_SHA").map(|s| s.get(..9).unwrap_or(s)).filter(|s| !s.is_empty());
     let date = option_env!("DECKCRAFT_BUILD_DATE").filter(|s| !s.is_empty());
     match (sha, date) {
