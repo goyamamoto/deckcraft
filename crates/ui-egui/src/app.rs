@@ -11,7 +11,7 @@ use super::{
     thumbs, toast, uifonts, window_salt, windows,
 };
 
-mod clipboard;
+pub(crate) mod clipboard;
 mod commands;
 mod control;
 mod document_focus;
