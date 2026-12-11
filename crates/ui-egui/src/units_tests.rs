@@ -295,7 +295,7 @@ fn jis_equals_and_plus_shortcuts() {
 // Measurement units chosen in Preferences (#1326): centimetres or inches whatever the region.
 
 fn harness(app: SlideApp) -> Harness<'static, SlideApp> {
-    Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_ui_state(
+    Harness::builder().with_context_setup(crate::framework::install_headless).with_size(egui::vec2(1400.0, 900.0)).build_ui_state(
         |ui, app: &mut SlideApp| {
             app.logic(ui.ctx());
             app.ui(ui);

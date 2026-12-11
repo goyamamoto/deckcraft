@@ -195,7 +195,7 @@ pub(super) fn paragraph_dialog(app: &mut SlideApp, ui: &mut Ui, d: &mut Dialog) 
         let value = d.get("lineValue", "1");
         let shown = |label: &str| crate::i18n::tc("lineSpacing", label).to_string();
         let selected = shown(line_preset_label(&kind, &value));
-        let combo = craft_ui::ComboBox::from_id_salt("paragraph_line").selected_text(selected).width(140.0).show_ui(ui, |ui| {
+        let combo = egui::ComboBox::from_id_salt("paragraph_line").selected_text(selected).width(140.0).show_ui(ui, |ui| {
             for (label, k, v) in [
                 ("Single", "multiple", Some("1")),
                 ("1.5 lines", "multiple", Some("1.5")),
