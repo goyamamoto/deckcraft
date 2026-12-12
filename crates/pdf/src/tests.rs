@@ -583,7 +583,7 @@ fn raster_text_layer_preserves_relative_glyph_baselines() {
     let [first, displaced, control] = baselines.as_slice() else { panic!("expected three glyph placements: {baselines:?}") };
     assert!((displaced - first - 8.0).abs() < 0.01, "the second glyph should move down: {baselines:?}");
     assert!((control - first).abs() < 0.01, "the third glyph should stay on the baseline: {baselines:?}");
-    assert_eq!(page_text(&bytes, 0), text);
+    assert_eq!(page_text_at(&bytes, 0), text);
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
