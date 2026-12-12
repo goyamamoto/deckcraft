@@ -2,10 +2,15 @@
 
 **Stage: alpha** · next: beta, ~20 points and ~120–210 h away
 
+> **Last reviewed:** 2026-11-04 · **Last updated:** 2026-12-12 · **Change:** trivial (upstream merged through v0.20.0 and main 03365c2d, the last commit before the craft-ui port #2449, which this fork does not take yet; later upstream fixes that do not depend on the port are cherry-picked, and the UI halves of #1345, #2128, #2158 and #1668 come from their pre-port commits; parity scores unchanged) · **Target:** Microsoft PowerPoint for Mac 16.113 (Microsoft 365)
+> **Last reviewed:** 2026-11-04 · **Last updated:** 2026-11-15 · **Change:** trivial (Paste on the ribbon and in the menus pastes the system clipboard as Ctrl+V does, #2128; parity scores unchanged) · **Target:** Microsoft PowerPoint for Mac 16.113 (Microsoft 365)
+> **Last reviewed:** 2026-11-04 · **Last updated:** 2026-11-11 · **Change:** trivial (slide-list entries with missing relationships are reported as lost slides and open as repaired copies; the Opus decoder and the Ogg, MP4 and Matroska demuxers come from craft-libs; parity scores unchanged) · **Target:** Microsoft PowerPoint for Mac 16.113 (Microsoft 365)
+> **Last reviewed:** 2026-11-04 · **Last updated:** 2026-12-06 · **Change:** trivial (legacy Intel Mac startup uses craft-gpu's shared indirect-validation workaround, #2146; Apple silicon under Rosetta retains validation; parity scores unchanged) · **Target:** Microsoft PowerPoint for Mac 16.113 (Microsoft 365)
 > **Last reviewed:** 2026-11-04 · **Last updated:** 2026-11-26 · **Change:** trivial (upstream merged through main 02f7fcdf: Nightly build flavor and launch profile with the window host (the exit hook lives on the app, not a window), WMF mapping-mode fix already in the craft-libs fork; the change log regains the rows the 2026-11-21 merge displaced; parity scores unchanged) · **Target:** Microsoft PowerPoint for Mac 16.113 (Microsoft 365)
 > **Last reviewed:** 2026-11-04 · **Last updated:** 2026-11-20 · **Change:** trivial (progress log: WMF scale and offset mapping records place sub-pictures, #2069; scores unchanged) · **Target:** Microsoft PowerPoint for Mac 16.113 (Microsoft 365)
 > **Last reviewed:** 2026-11-04 · **Last updated:** 2026-11-21 · **Change:** trivial (upstream merged through main 6ebac8b9 after Release 0.19.0: PPTX reading and writing now go through craft-pptx and metafiles through craft-metafile, from the goyamamoto/craft-libs fork that carries the Japanese additions (kinsoku, kumimoji, axis-title direction, equation run formatting, vertical metafile fonts); SmartArt is shown as Diagram and WordArt as Decorative Text; parity scores unchanged) · **Target:** Microsoft PowerPoint for Mac 16.113 (Microsoft 365)
 > **Last reviewed:** 2026-11-04 · **Last updated:** 2026-11-16 · **Change:** trivial (progress log: every slide as PNG or JPEG from File › Export › Change File Type and Save As, #2019; scores unchanged) · **Target:** Microsoft PowerPoint for Mac 16.113 (Microsoft 365)
+> **Last reviewed:** 2026-11-04 · **Last updated:** 2026-11-15 · **Change:** trivial (animated GIFs play every frame instead of looping their first ones, #873; parity scores unchanged) · **Target:** Microsoft PowerPoint for Mac 16.113 (Microsoft 365)
 > **Last reviewed:** 2026-11-04 · **Last updated:** 2026-11-15 · **Change:** trivial (DeckCraft v0.19.0 version preparation (#2134); the SmartArt and WordArt display names become Diagram and Decorative Text (#1981) in DeckCraft's own feature labels — commands, contextual tab labels and messages — with the neutral labels guarded by tests (the PowerPoint-matching empty-diagram placeholder prompt still reads "Click icon to add SmartArt graphic", and saved control-channel identifiers such as the tab id "SmartArt Design" keep their keys); the wasm32 build no longer refers to the native-only opening generation (#1954); the control-protocol method reference is corrected (#2132); parity scores unchanged) · **Target:** Microsoft PowerPoint for Mac 16.113 (Microsoft 365)
 > **Last reviewed:** 2026-11-04 · **Last updated:** 2026-11-14 · **Change:** minor (a slide the show advances to again plays its animations again, #2090; slide-list entries with missing relationships are reported as lost slides and open as repaired copies; the Opus decoder and the Ogg, MP4 and Matroska demuxers come from craft-libs; empty notes slides are kept through PPTX and native saves, #2025; parity scores unchanged) · **Target:** Microsoft PowerPoint for Mac 16.113 (Microsoft 365)
 > **Last reviewed:** 2026-11-04 · **Last updated:** 2026-11-09 · **Change:** minor (progress log: PowerPoint 97–2003 `.ppt`/`.pot`/`.pps` import, #239) · **Target:** Microsoft PowerPoint for Mac 16.113 (Microsoft 365)
@@ -166,12 +171,28 @@ Every command is reachable from `deckcraft-cli` (`run`, `describe`, `commands`, 
 window, `render`, `convert`), from MCP (`deckcraft-cli mcp`, optionally `--connect PORT`), and from the
 app's JSON control channel (`deckcraft --control PORT`).
 
+## Pending clipboard integration
+
+Menu Paste uses the current shared command-board pipeline. Paste and Match Formatting
+(#2128, PR #2139) still needs a command-specific asynchronous clipboard contract in
+craft-libs before its browser/system-clipboard behavior can be considered complete.
+The current synchronous fallback cannot distinguish an unreadable host from an empty
+plain-text clipboard; in the latter case it can reuse stale in-app text. An in-memory
+clipboard test is not browser transport evidence. The app must preserve the shared
+board's ordinary pending Paste and focused-component routing while this is addressed.
+Native request provenance also awaits adoption of merged storytold/egui#74; no
+unmerged dependency revision is pinned here.
+
 ## Progress log
 
 | Date | What landed |
 |---|---|
+| 2026-11-15 | Paste on the Home ribbon, its drop-down, Edit › Paste, the slide's right-click menu, the command palette and the Quick Access Toolbar asks the window for the system clipboard and pastes it as Ctrl+V does; Paste and Match Formatting drops the clipboard's HTML. They pasted DeckCraft's own clipboard, so text copied in another app only deleted the selected text (#2128) |
+| 2026-12-06 | Startup: the shared craft-gpu configuration leaves indirect-call validation off on Intel Mac hardware to avoid Metal compiler failures on legacy GPUs (#2146). Apple silicon, including x86_64 builds under Rosetta, keeps validation; `WGPU_VALIDATION_INDIRECT_CALL` still overrides. The obsolete app-local graphics configuration is removed. |
+| 2026-11-30 | Hyperlink contrast recovery rejects nonopaque automatic theme ink, including transparent text/background fallback slots; opaque highlights remain the contrast background, translucent highlights retain the theme hyperlink colour, and explicit run colours are preserved (#2345). |
 | 2026-11-20 | WMF pictures that draw sub-pictures through the scale and offset mapping records (charts and clip art from older Office versions) place each one in its part of the frame (#2069) |
 | 2026-11-16 | Export: every slide as its own PNG or JPEG picture from File › Export › Change File Type and File › Save As; the Export… dialog adds JPEG images (all slides) (#2019) |
+| 2026-11-15 | Animated GIFs play every frame: their frames are scaled down so the whole animation fits the 64 MiB decode budget, instead of keeping full-size frames until the budget ran out and looping those (a 1000×560 GIF of 120 frames played its first 29). The 1000-frame cap and the decoded-pixel limit stay (#873) |
 | 2026-11-15 | DeckCraft v0.19.0 version preparation (#2134); the SmartArt and WordArt display names become Diagram and Decorative Text in DeckCraft's own feature labels — commands, contextual tab labels and messages — with the neutral labels guarded by tests; the wasm32 build no longer refers to the native-only opening generation (#1954); the control-protocol method reference is corrected (#2132) |
 | 2026-11-14 | Slide show: a slide the show advances to again (click, →, Space, automatic advance or a loop) starts over, so its animations play again, as in PowerPoint. Back and links still show it as it was left (#2090) |
 | 2026-11-11 | PPTX: a slide whose notes slide has empty text retains its notesSlide part and relationship on save and reopen (#2025); empty notes slides survive native round trips |
@@ -179,6 +200,9 @@ app's JSON control channel (`deckcraft --control PORT`).
 | 2026-11-09 | PowerPoint 97–2003 `.ppt`, `.pot` and `.pps` files open (#239): a new `crates/ppt` reads the compound file, the presentation records and the OfficeArt drawings into the model (masters, title masters as layouts, slides, styled text, shapes, pictures, notes). Saving asks for a new name; a `.pps` from the system starts the show |
 | 2026-11-07 | PPTX slide-list entries with missing relationships are reported in lostSlides instead of silently omitted. The engine opens the partial deck as a repaired copy with no original save path. Slide lists over 10,000 entries are explicitly refused before a partial load; exactly 10,000 remain supported. Synthetic 13-slide regression; does not establish the cause of #1910's field report. |
 | 2026-11-07 | Text inside a group whose child coordinates scale its shapes is laid out for export as the slide draws it, at the shape's size in points, so the PDF text layer and the boxes of its text hyperlinks lie on the drawn text. SmartArt groups, whose child space equals their frame, are unchanged |
+| 2026-11-02 | Whole-word Find and Replace treats Unicode combining marks as part of a word, so `cafe` no longer matches inside decomposed `caféine` |
+| 2026-11-02 | Changing slide size with Ensure Fit or Maximize scales table columns, row minima, cell margins and default or explicit cell text, including master/layout tables; merged cells survive undo and native save/reopen |
+| 2026-10-30 | Chart titles wrap and clip to their reserved area while leaving a positive minimum plot height; line-count checks tolerate font metrics |
 | 2026-11-04 | Ogg Opus recovery keeps trailing packets without granules in the total duration, matching their recovered positions; valid end trimming stays covered |
 | 2026-11-03 | Web: the `?host=parent` bridge (as in GridCraft, WordCraft and PdfCraft) lets a same-origin page that frames DeckCraft send a presentation and store its saves; Save writes an opened .pptx back as .pptx under its own name, as on the desktop |
 | 2026-11-02 | Slide show on Linux and the BSDs: Presenter View stays off when winit lists exactly one display, as in PowerPoint; if it lists none, the setting is kept. On one display the presenter window covered the show, and the hidden window stalled every frame: slide changes took up to ~1.7 s under Hyprland (#1156) |
@@ -200,6 +224,7 @@ app's JSON control channel (`deckcraft --control PORT`).
 | 2026-10-25 | The native macOS menu bar, alongside the ribbon: DeckCraft, File, Edit, View, Insert, Format, Arrange, Tools, Slide Show, Window and Help as PowerPoint for Mac orders them, every row the ribbon's command with its key equivalent, checkmarks and enabled state; the Window menu lists the open windows; Quit asks about each window's unsaved changes (docs/native-menus.md) |
 | 2026-10-25 | Presentation windows, as PowerPoint has them: File › New and File › Open put each presentation in a window of its own (an empty window, or one with an untouched new presentation, takes an opened file; a file already open comes forward), File › Close closes the presentation's window and the last window stays on the start screen, the close button asks about that window's unsaved changes and quitting asks about each in turn; View › New Window opens a second window on the same presentation (`Presentation1:1` and `:2`, one undo history, each with its own slide); Arrange All, Cascade, Switch Windows and Next Window (⌘`); the control channel lists windows (`ui.windows`) and routes every request by `window` |
 | 2026-10-25 | Windows installer: the Start menu shortcut takes the icon embedded in `deckcraft.exe` instead of an MSI `<Icon>`, so a taskbar pin keeps its icon after an update (#1114); a pin that already lost it has to be unpinned and pinned again once |
+| 2026-10-25 | macOS: DeckCraft run from a mounted volume (the disk image) or from a quarantined Downloads copy (App Translocation) says in the status bar to move it to Applications, because Finder's Get Info › Change All can't record such a path as the default app for `.pptx` and fails with "error code 2" (#1305). The `Info.plist` document types were already right; not yet confirmed on a Mac whether this is the reporter's cause |
 | 2026-10-24 | Japanese interface: menus, ribbon, dialogs, panes, the File tab, the slide show and messages go through the craft-i18n catalogs (Japanese first, ~91% of ~1,625 strings; the rest is document content), the language follows the system or Preferences, and ribbon groups fold into drop-down buttons when a translation makes a tab too wide |
 | 2026-10-24 | Japanese text as PowerPoint for Mac lays it out (measured on our own probe decks): East Asian justification, kinsoku with the deck's own lists, hanging punctuation, theme `Jpan` fonts and shared-character font slots, no kana kerning, `ja-JP` date fields with era dates, East Asian numbering, `eaVert` and stacked vertical text, macOS IME reconversion, Change Case and Find by character width, Japanese font names, centimetres and A4/JIS paper |
 | 2026-10-30 | Print-preview tests use the URL emitted by egui and its exact file path; previews are explicitly removed before the macOS process exits |
@@ -372,10 +397,15 @@ app's JSON control channel (`deckcraft --control PORT`).
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-12 | trivial | Upstream merged through v0.20.0 (main 03365c2d, before the craft-ui port) plus the post-port fixes that do not need it; scores unchanged |
+| 2026-12-06 | trivial | Legacy Intel Mac startup uses shared craft-gpu configuration (#2146), retaining validation on Apple silicon under Rosetta; parity scores unchanged |
+| 2026-11-30 | trivial | Progress log: opaque automatic hyperlink ink (#2345); scores unchanged |
 | 2026-11-26 | trivial | Upstream merged through main 02f7fcdf (Nightly flavor with the window host); change-log rows the 2026-11-21 merge displaced restored; scores unchanged |
 | 2026-11-21 | trivial | Upstream merged through main 6ebac8b9 (after Release 0.19.0); PPTX and metafiles through the craft-libs fork with the Japanese additions; scores unchanged |
 | 2026-11-20 | trivial | Progress log: WMF scale and offset mapping records (#2069); scores unchanged |
 | 2026-11-16 | trivial | Progress log: export all slides as PNG or JPEG from the File tab (#2019); scores unchanged |
+| 2026-11-15 | trivial | Progress log: menu and ribbon Paste use the system clipboard (#2128); parity scores unchanged |
+| 2026-11-15 | trivial | Progress log: animated GIFs keep every frame (#873); parity scores unchanged |
 | 2026-11-15 | trivial | v0.19.0 version preparation; Diagram and Decorative Text naming (#1981) scoped to DeckCraft's own labels — the PowerPoint-matching empty-placeholder prompt still reads "Click icon to add SmartArt graphic" and saved control-channel identifiers keep their keys; wasm32 fix (#1954); control-protocol reference fix (#2132); parity scores unchanged |
 | 2026-11-14 | trivial | Progress log: a slide the show advances to again plays its animations again (#2090); parity scores unchanged |
 | 2026-11-11 | minor | Progress log: empty notes slides preserved on PPTX/native save (#2025); parity scores unchanged |
@@ -405,6 +435,7 @@ app's JSON control channel (`deckcraft --control PORT`).
 | 2026-10-29 | trivial | Review: accessibility contrast checks all runs, paragraphs and nested group descendants; checklist score and headline figures unchanged |
 | 2026-10-25 | trivial | Progress log: Windows shortcut icon survives updates (#1114). Scores and milestone names unchanged |
 | 2026-10-29 | trivial | Progress log: the Picture Styles row leaves room for Crop and Size (#1232). Scores and milestone names unchanged |
+| 2026-10-25 | trivial | Progress log: status-bar hint when the macOS app runs from a disk image or a quarantine location (#1305). Scores and milestone names unchanged |
 | 2026-10-24 | trivial | Progress log: selecting a range of table cells by dragging. Scores and milestone names unchanged |
 | 2026-10-24 | trivial | Progress log: measurement units in centimetres (#1326). Scores unchanged |
 | 2026-10-22 | trivial | Progress log: Animation Pane ▸ Play From. Scores unchanged |

@@ -26,6 +26,8 @@ mod control_server;
 mod display;
 #[cfg(any(target_os = "windows", test))]
 mod graphics;
+#[cfg(any(target_os = "macos", test))]
+mod install_location;
 mod launch_profile;
 mod logging;
 #[cfg(target_os = "macos")]
@@ -61,9 +63,13 @@ impl eframe::App for App {
         if Host::with(|h| h.exit_requested()) == Some(true) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
+        // Then the framework runtime's close path, which takes a close the host left standing to
+        // the platform quit.
+        deckcraft_ui_egui::framework::close_path_after_host(ctx);
     }
     /// Forward native raw input to the window host once per pass: it goes to the window the input
-    /// is for (`Host::raw_input_hook`), after the macOS adjustments below.
+    /// is for (`Host::raw_input_hook`), after the macOS adjustments below. Then hand the framework
+    /// runtime this frame's root values.
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         // macOS: egui draws a text field's caret only while its viewport has the focus, and the
         // focus event winit sends as the first window opens can go missing (the caret then showed
@@ -105,8 +111,10 @@ impl eframe::App for App {
             }
         }
         Host::with(|h| h.raw_input_hook(ctx, raw));
+        Host::with(|h| h.before_input(ctx));
     }
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        deckcraft_ui_egui::framework::before_ui(ui.ctx(), &*frame);
         Host::with(|h| h.ui(egui::ViewportId::ROOT, ui));
     }
     fn on_exit(&mut self) {
@@ -313,42 +321,44 @@ fn app_icon() -> Option<egui::IconData> {
 
 /// Select the immutable launch profile before any startup service or side effect.
 fn prepare_launch() -> Option<Vec<std::ffi::OsString>> {
-    // The trusted Launcher protocol is decided before logger/crash/update/font/prefs access.
+    // The trusted Launcher protocol (or direct nightly self-isolation) is decided before
+    // logger/crash/update/font/prefs access.
     let argv: Vec<_> = std::env::args_os().skip(1).collect();
-    // Plain `--version`, or the Launcher's `--launch-profile nightly-v1 --profile-root <dir>
-    // --version`: answered before root validation, process identity, IPC or any window.
-    if build_flavor::COMPILED == build_flavor::BuildFlavor::NightlyV1 && (build_flavor::version_query(&argv) || launch_profile::version_query(&argv))
+    // Preserve standalone version probes in environments without a resolvable profile directory.
+    if build_flavor::COMPILED == build_flavor::BuildFlavor::NightlyV1
+        && argv.len() == 1
+        && argv.first().is_some_and(|arg| arg == "--version" || arg == "-V")
     {
         use std::io::Write as _;
         let _ = writeln!(std::io::stdout(), "DeckCraft {}", build_flavor::version(build_flavor::COMPILED, deckcraft_ui_egui::flavor::version()));
         return None;
     }
-    let early = launch_profile::parse(argv)
-        .and_then(|launch| {
-            build_flavor::require_profile(build_flavor::COMPILED, &launch.profile)?;
-            initialize_nightly_process_identity().map_err(|error| error.to_string())?;
-            Ok(launch)
-        })
-        .and_then(|launch| {
-            launch_profile::prepare(launch, |root| {
-                launch_profile::validate_root(root, |key| std::env::var_os(key), std::env::current_exe().ok().as_deref())
-            })
-        })
-        .unwrap_or_else(|error| {
-            report_launch_profile_error(&error);
-            std::process::exit(2)
-        });
+    let early = launch_profile::prepare(build_flavor::COMPILED, argv).unwrap_or_else(|error| {
+        report_launch_profile_error(&error.to_string());
+        std::process::exit(2)
+    });
+    // Plain `--version`, or the Launcher's `--launch-profile nightly-v1 --profile-root <dir>
+    // [--] --version`: answered before process identity, IPC or any window.
+    if build_flavor::COMPILED == build_flavor::BuildFlavor::NightlyV1 && early.is_version_query() {
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stdout(), "DeckCraft {}", build_flavor::version(build_flavor::COMPILED, deckcraft_ui_egui::flavor::version()));
+        return None;
+    }
+    if let Err(error) = initialize_nightly_process_identity() {
+        report_launch_profile_error(&error.to_string());
+        std::process::exit(2);
+    }
     let identity = if early.profile.is_nightly() {
         deckcraft_ui_egui::os_window::LaunchIdentity::NightlyV1
     } else {
         deckcraft_ui_egui::os_window::LaunchIdentity::Stable
     };
-    if let Err(error) = launch_profile::install(early.profile).and_then(|()| deckcraft_ui_egui::os_window::select_identity(identity)) {
+    if let Err(error) = deckcraft_ui_egui::os_window::select_identity(identity) {
         report_launch_profile_error(&error);
         std::process::exit(2);
     }
 
-    Some(early.args)
+    Some(early.passthrough_args)
 }
 
 fn initialize_nightly_process_identity() -> Result<(), process_identity::IdentityError> {
@@ -358,12 +368,20 @@ fn initialize_nightly_process_identity() -> Result<(), process_identity::Identit
     )
 }
 
+/// Whether a refusal may also open a native message box. Standard error always carries the reason;
+/// this only adds a box where one renders without the app's event loop. Never on macOS: rfd's alert
+/// there needs the AppKit run loop this start has not reached, so a refused nightly launch hung in
+/// an invisible modal instead of exiting (GridCraft Mac smoke, 2026-11-26).
+fn refusal_dialog(flavor: build_flavor::BuildFlavor, desktop_session: bool, macos: bool) -> bool {
+    build_flavor::needs_native_error(flavor, desktop_session) && !macos
+}
+
 fn report_launch_profile_error(error: &str) {
     eprintln!("DeckCraft launch profile: {error}");
     let desktop_session = cfg!(windows)
         || cfg!(target_os = "macos")
         || (cfg!(target_os = "linux") && ["DISPLAY", "WAYLAND_DISPLAY"].into_iter().any(|key| std::env::var_os(key).is_some_and(|v| !v.is_empty())));
-    if build_flavor::needs_native_error(build_flavor::COMPILED, desktop_session) {
+    if refusal_dialog(build_flavor::COMPILED, desktop_session, cfg!(target_os = "macos")) {
         if let Err(error) = initialize_nightly_process_identity() {
             eprintln!("DeckCraft launch profile: {error}");
             return;
@@ -466,6 +484,8 @@ fn main() -> eframe::Result {
         }
     };
     // `Default` lets winit choose, and winit takes Wayland whenever `WAYLAND_DISPLAY` is set.
+    #[cfg(not(all(unix, not(target_os = "macos"))))]
+    let x11 = false;
     #[cfg(all(unix, not(target_os = "macos")))]
     let native_wayland = !x11 && std::env::var_os("WAYLAND_DISPLAY").is_some_and(|w| !w.is_empty());
     #[cfg(not(all(unix, not(target_os = "macos"))))]
@@ -498,6 +518,7 @@ fn main() -> eframe::Result {
         deckcraft_ui_egui::os_window::name_for(deckcraft_ui_egui::os_window::identity()),
         options,
         Box::new(move |cc| {
+            deckcraft_ui_egui::framework::install(&cc.egui_ctx, x11)?;
             // Once for the egui context, which every presentation window's viewport shares (the
             // hooks key their state by viewport).
             deckcraft_ui_egui::install_ime_pass_hooks(&cc.egui_ctx);
@@ -510,14 +531,29 @@ fn main() -> eframe::Result {
             let region = deckcraft_ui_egui::units::system_region();
             log::info!("Region: {} ({} on {})", region.tag(), region.units().id(), region.paper_id());
             let recovery = std::env::var_os("DECKCRAFT_NO_RECOVERY").is_none();
+            // Finder can't make an app the default for a file type while it runs from a disk image
+            // or a quarantine location (#1305). A standing notice in every window, not a status
+            // message: opening the file Finder launched us with clears the status. The recovery
+            // notice takes its place while it is fresh: unsaved work matters more.
+            #[cfg(target_os = "macos")]
+            let install_notice = std::env::current_exe().ok().and_then(|exe| install_location::check(&exe)).map(|m| m.message().to_string());
             // One `SlideApp` per presentation window: the first one below, the rest as the host
             // opens windows, each with the same desktop services and a blank session. AutoRecover
             // writes every window's unsaved presentations to the one recovery folder (the launch
             // profile's, `app_dirs`).
+            let paste_ctx = cc.egui_ctx.clone();
             let new_app = move || {
                 let mut app = SlideApp::new(Session::new(), services(native_wayland));
+                // Paste on the ribbon and in the menus reads the system clipboard, as Ctrl+V does
+                // (#2128); the command goes to the viewport whose pass asks, this window's.
+                let ctx = paste_ctx.clone();
+                app.services.request_paste = Some(Box::new(move || ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste)));
                 app.session.set_east_asian_editing(east_asian);
                 app.session.set_region(region.clone());
+                #[cfg(target_os = "macos")]
+                if let Some(notice) = &install_notice {
+                    app.set_standing_status(notice.clone());
+                }
                 if recovery {
                     app.session.recovery_dir = app_dirs::recovery_dir();
                 }
@@ -825,5 +861,19 @@ mod tests {
         let script = include_str!("../../../packaging/windows/package.ps1");
         assert!(script.contains("ExtractIconEx"), "package.ps1 does not count the exe's icons");
         assert!(script.contains("has no embedded icon"), "package.ps1 does not reject an iconless exe");
+    }
+}
+
+#[cfg(test)]
+mod refusal_dialog_tests {
+    use super::refusal_dialog;
+    use crate::build_flavor::BuildFlavor;
+
+    #[test]
+    fn a_refusal_never_blocks_on_a_modal_before_the_event_loop_on_macos() {
+        assert!(refusal_dialog(BuildFlavor::NightlyV1, true, false), "a desktop refusal still shows the box where one renders");
+        assert!(!refusal_dialog(BuildFlavor::NightlyV1, true, true), "macOS has no run loop yet: the modal would hang");
+        assert!(!refusal_dialog(BuildFlavor::NightlyV1, false, false), "a headless session has no box");
+        assert!(!refusal_dialog(BuildFlavor::Stable, true, false), "only a nightly refusal explains itself in a box");
     }
 }

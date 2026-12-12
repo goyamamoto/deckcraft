@@ -3,7 +3,7 @@
 
 use deckcraft_model::edit as ed;
 use deckcraft_model::resolve;
-use deckcraft_model::text::{Align, Anchor, AutoFit, Bullet, Caps, ParaProps, RunProps, Spacing, Strike, TabStop, TextDir};
+use deckcraft_model::text::{Align, Anchor, AutoFit, Bullet, Caps, ParaProps, RunProps, Spacing, Strike, TabStop, TextBody, TextDir};
 use deckcraft_model::{ColorRef, ColorTransform, Effects, Fill, Line, SchemeSlot, Shape, ShapeKind};
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -11,9 +11,9 @@ use std::sync::Arc;
 use super::text::{format_body, format_para, format_run, format_run_levels};
 use super::{
     CommandSpec, always, bad, base64_decode, bool_or, bool_param, cmd, color_param, edit_shapes, f64_or, f64_param, has_doc, has_text,
-    has_text_or_shapes, ids_param, ok, str_param,
+    has_text_or_shapes, ids_param, ok, require_any, str_param,
 };
-use crate::{Result, Session};
+use crate::{DocState, Result, Session};
 use deckcraft_model::ShapeId;
 
 mod font;
@@ -229,7 +229,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Paragraph…",
             ["Format"],
             None,
-            "{align?, indentLeft?: pt, indentFirst?: pt (negative = hanging), spaceBefore?: pt, spaceAfter?: pt, lineSpacing?: lines, eaLnBrk?: bool, latinLnBrk?: bool, hangingPunct?: bool, fontAlgn?: auto|t|ctr|base|b} — the last four are Asian Typography: East Asian line breaking (kinsoku), Latin words may break anywhere, hanging punctuation, and text alignment of mixed sizes",
+            "{align?, indentLeft?: pt, indentFirst?: pt (negative = hanging), spaceBefore?: pt, spaceAfter?: pt, lineSpacing?: lines, lineSpacingPt?: pt, eaLnBrk?: bool, latinLnBrk?: bool, hangingPunct?: bool, fontAlgn?: auto|t|ctr|base|b} (at least one key) — the last four are Asian Typography: East Asian line breaking (kinsoku), Latin words may break anywhere, hanging punctuation, and text alignment of mixed sizes",
             has_text_or_shapes,
             paragraph
         ),
@@ -278,7 +278,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Text Box Margins",
             ["Format Shape", "Text Box"],
             None,
-            "{left?: pt, top?: pt, right?: pt, bottom?: pt}",
+            "{left?: pt, top?: pt, right?: pt, bottom?: pt} (at least one key)",
             has_text_or_shapes,
             margins
         ),
@@ -290,6 +290,20 @@ pub fn specs() -> Vec<CommandSpec> {
 
 fn on_param(p: &Value, current: Option<bool>) -> bool {
     bool_param(p, "on").unwrap_or(!current.unwrap_or(false))
+}
+
+/// The body read for a selected shape with no text edit open: a table's first selected cell
+/// (the whole table without a cell range: its first cell), else the shape's own text.
+/// `current_run` and `current_para` share it so run and paragraph state come from the same
+/// body (#2643).
+fn selected_body<'a>(st: &'a DocState, sh: &'a Shape) -> Option<&'a TextBody> {
+    match &sh.kind {
+        ShapeKind::Table(tb) => {
+            let first = super::table::selected_range(st.selection.cells, sh.id, tb).map_or((0, 0), |(a, _)| a);
+            tb.cell(first.0, first.1).map(|c| &c.text)
+        }
+        _ => sh.text.as_ref(),
+    }
 }
 
 /// The effective run props at the selection (first selected run).
@@ -306,8 +320,9 @@ fn current_run(s: &Session) -> RunProps {
         }
         None => {
             let Some(sh) = st.selected_shapes().first().map(|x| (*x).clone()) else { return RunProps::default() };
-            let para = sh.text.as_ref().and_then(|t| t.paragraphs.first().cloned()).unwrap_or_default();
-            let rp = para.runs.first().map(|r| r.props.clone()).unwrap_or_default();
+            let body = selected_body(st, &sh);
+            let para = body.and_then(|t| t.paragraphs.first().cloned()).unwrap_or_default();
+            let rp = para.runs.first().map(|r| r.props.clone()).unwrap_or_else(|| para.end_props.clone());
             (sh, para, rp)
         }
     };
@@ -327,7 +342,7 @@ fn current_para(s: &Session) -> ParaProps {
         }
         None => {
             let Some(sh) = st.selected_shapes().first().map(|x| (*x).clone()) else { return ParaProps::default() };
-            let para = sh.text.as_ref().and_then(|t| t.paragraphs.first().cloned()).unwrap_or_default();
+            let para = selected_body(st, &sh).and_then(|t| t.paragraphs.first().cloned()).unwrap_or_default();
             (sh, para)
         }
     };
@@ -368,6 +383,27 @@ mod tests {
             .unwrap()
             .props
             .clone()
+    }
+
+    /// #2643: with a table selected (no text edit open), `format.state` reports the first
+    /// selected cell's paragraph formatting, not the table shape's (empty) text.
+    #[test]
+    fn state_reads_paragraph_state_from_the_selected_table_cell() -> crate::Result<()> {
+        let mut s = Session::with_new();
+        let id = s.execute(
+            "insert.table",
+            &json!({"rows": 2, "cols": 2, "rect": [100.0, 100.0, 200.0, 80.0], "data": [["Alpha", "Beta"], ["Gamma", "Delta"]]}),
+        )?["id"]
+            .clone();
+        s.execute("text.edit", &json!({"id": id, "cell": [0, 0]}))?;
+        s.execute("text.selectAll", &json!({}))?;
+        s.execute("format.paragraph", &json!({"align": "center"}))?;
+        s.execute("format.bold", &json!({"on": true}))?;
+        s.execute("text.exit", &json!({}))?;
+        let state = s.execute("format.state", &json!({}))?;
+        assert_eq!(state["align"], json!("ctr"), "paragraph state comes from the cell, not the table shape");
+        assert_eq!(state["bold"], json!(true), "run state already read the cell");
+        Ok(())
     }
 
     #[test]
@@ -426,6 +462,87 @@ mod tests {
         let r = props(&s);
         assert_eq!(r.bold, Some(true));
         assert!(r.size.is_none() && r.fill.is_none());
+    }
+
+    #[test]
+    fn font_dialog_ok_keeps_the_text_color() {
+        use deckcraft_color::Rgba;
+        let preset = ColorRef { base: ColorBase::Preset { name: "red".into() }, mods: vec![] }.with(ColorTransform::LumMod(50_000));
+        let system = ColorRef { base: ColorBase::System { name: "windowText".into(), last: Rgba::rgb(0x12, 0x34, 0x56) }, mods: vec![] }
+            .with(ColorTransform::Alpha(60_000));
+        // A transform without a value, and a color that is not opaque.
+        let inverted = ColorRef { base: ColorBase::Preset { name: "red".into() }, mods: vec![] }.with(ColorTransform::Inv);
+        let translucent = ColorRef { base: ColorBase::System { name: "windowText".into(), last: Rgba::rgba(0x12, 0x34, 0x56, 0x80) }, mods: vec![] };
+        let rgb = ColorRef::rgb(Rgba::rgba(0x12, 0x34, 0x56, 0x80));
+        // A repeated transform, and two transforms in an order that is not alphabetical.
+        let twice = inverted.clone().with(ColorTransform::Inv);
+        let ordered = ColorRef::scheme(SchemeSlot::Accent2).with(ColorTransform::LumOff(20_000)).with(ColorTransform::LumMod(50_000));
+        for color in [preset, system, inverted, translucent, rgb, twice, ordered] {
+            let mut s = shape();
+            let fill = Fill::Solid { color: color.clone() };
+            format_run(&mut s, &|r| r.fill = Some(fill.clone())).unwrap();
+            s.ui_requests.clear();
+            s.execute("format.fontDialog", &json!({})).unwrap();
+            let Some(UiRequest::Dialog { params, .. }) = s.ui_requests.last().cloned() else { panic!("dialog request") };
+            s.execute("format.fontDialog", &json!({"color": params["color"]})).unwrap();
+            assert_eq!(props(&s).fill, Some(Fill::Solid { color }), "{}", params["color"]);
+        }
+    }
+
+    #[test]
+    fn font_dialog_ok_without_color_keeps_colors_a_command_cannot_give() {
+        use deckcraft_color::Rgba;
+        let last = Rgba::rgb(0x12, 0x34, 0x56);
+        let preset = ColorRef { base: ColorBase::Preset { name: "notAColor".into() }, mods: vec![] }.with(ColorTransform::LumMod(50_000));
+        let system = ColorRef { base: ColorBase::System { name: "notAColor".into(), last }, mods: vec![] };
+        // More transforms than a command's `mods` list may carry, as an opened file can hold.
+        let many = ColorRef { base: ColorBase::Preset { name: "red".into() }, mods: vec![ColorTransform::Inv; crate::cmd::MAX_COLOR_MODS + 1] };
+        for color in [preset, system, many] {
+            let mut s = shape();
+            let fill = Fill::Solid { color: color.clone() };
+            format_run(&mut s, &|r| r.fill = Some(fill.clone())).unwrap();
+            s.ui_requests.clear();
+            s.execute("format.fontDialog", &json!({})).unwrap();
+            let Some(UiRequest::Dialog { mut params, .. }) = s.ui_requests.last().cloned() else { panic!("dialog request") };
+            // OK with the Color field untouched and another field edited, as the dialog sends it.
+            params.as_object_mut().unwrap().remove("color");
+            params["size"] = json!(20.0);
+            params["bold"] = json!(true);
+            s.execute("format.fontDialog", &params).unwrap();
+            let r = props(&s);
+            assert_eq!((r.size, r.bold), (Some(20.0), Some(true)));
+            assert_eq!(r.fill, Some(Fill::Solid { color }));
+        }
+    }
+
+    #[test]
+    fn font_dialog_color_mods_round_trip_and_unknown_ops_are_errors() {
+        let two = ColorRef { base: ColorBase::Preset { name: "red".into() }, mods: vec![] }
+            .with(ColorTransform::LumMod(75_000))
+            .with(ColorTransform::LumOff(10_000));
+        let mut s = shape();
+        let fill = Fill::Solid { color: two.clone() };
+        format_run(&mut s, &|r| r.fill = Some(fill.clone())).unwrap();
+        s.ui_requests.clear();
+        s.execute("format.fontDialog", &json!({})).unwrap();
+        let Some(UiRequest::Dialog { params, .. }) = s.ui_requests.last().cloned() else { panic!("dialog request") };
+        assert_eq!(params["color"], json!({"preset": "red", "mods": [{"op": "lumMod", "val": 75_000}, {"op": "lumOff", "val": 10_000}]}));
+        s.execute("format.fontDialog", &json!({"color": params["color"]})).unwrap();
+        assert_eq!(props(&s).fill, Some(Fill::Solid { color: two.clone() }));
+        // An unknown op is an error, and the run keeps its color.
+        let n = s.doc().unwrap().history.undo.len();
+        let err = s.execute("format.fontDialog", &json!({"color": {"preset": "red", "mods": [{"op": "sparkle"}]}})).unwrap_err();
+        assert!(err.to_string().contains("color"), "{err}");
+        assert_eq!(s.doc().unwrap().history.undo.len(), n);
+        assert_eq!(props(&s).fill, Some(Fill::Solid { color: two }));
+        // An empty list gives the color with no transforms.
+        s.execute("format.fontDialog", &json!({"color": {"preset": "red", "mods": []}})).unwrap();
+        assert_eq!(props(&s).fill, Some(Fill::Solid { color: ColorRef { base: ColorBase::Preset { name: "red".into() }, mods: vec![] } }));
+        // A scheme color with a keyed `lumMod` and a list keeps both, the keyed one first.
+        s.execute("format.fontDialog", &json!({"color": {"scheme": "accent2", "lumMod": 75_000, "mods": [{"op": "lumOff", "val": 10_000}]}}))
+            .unwrap();
+        let scheme = ColorRef::scheme(SchemeSlot::Accent2).with(ColorTransform::LumMod(75_000)).with(ColorTransform::LumOff(10_000));
+        assert_eq!(props(&s).fill, Some(Fill::Solid { color: scheme }));
     }
 
     #[test]

@@ -578,6 +578,13 @@ impl Host {
             ctx.request_repaint_of(w.viewport);
         }
     }
+    /// The framework runtime's part of the raw input hook (`SlideApp::before_input`): the root values
+    /// (theme, interface scale) come from the window that last had the focus.
+    pub fn before_input(&mut self, ctx: &egui::Context) {
+        if let Some(w) = self.active_mut() {
+            w.app.before_input(ctx);
+        }
+    }
 
     /// eframe's raw input hook, for the viewport the input is for: the menu bar's events go to
     /// the window in use (the one the menu shows), then the window's own hook runs with its

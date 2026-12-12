@@ -42,7 +42,7 @@ env:
   CRAFT_FONTS_REPO: goyamamoto/craft-fonts
   CRAFT_FONTS_REF: 74417fa0e6489411a7e3101277a253b29a0c72d9 # deckcraft-math-fonts
   CRAFT_I18N_REPO: goyamamoto/craft-i18n
-  CRAFT_I18N_REF: 6a160f7f073b8b2684a78cfa8cceceead3079d43 # deckcraft-ja-fork
+  CRAFT_I18N_REF: 8148aea9827d47bd30f9d180051db1b345677401 # deckcraft-ja-fork
 
 jobs:
   version:

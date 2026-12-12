@@ -60,6 +60,10 @@ pub fn ui_shortcut(app: &mut SlideApp, key: egui::Key, m: Mods) -> bool {
         }
         (P, true, true, false) => "app.palette",
         (Comma, true, false, false) => "app.preferences",
+        // Ctrl+= is Subscript while text or shapes are selected; it zooms only with nothing to format.
+        (Equals, true, false, false) if app.session.active().is_some_and(|d| d.selection.text.is_some() || !d.selection.shapes.is_empty()) => {
+            return false;
+        }
         (Equals | Plus, true, false, false) => "view.zoomIn",
         (Minus, true, false, false) => "view.zoomOut",
         (Num0, true, false, false) => "view.fit",
@@ -136,14 +140,9 @@ pub fn palette(app: &mut SlideApp, ctx: &egui::Context) {
             r.request_focus();
             let q = query.to_lowercase();
             let items = palette_items(&app.session, &q);
-            let (down, up, enter, esc) = ui.input(|i| {
-                (
-                    i.key_pressed(egui::Key::ArrowDown),
-                    i.key_pressed(egui::Key::ArrowUp),
-                    i.key_pressed(egui::Key::Enter),
-                    i.key_pressed(egui::Key::Escape),
-                )
-            });
+            let (down, up, enter) =
+                ui.input(|i| (i.key_pressed(egui::Key::ArrowDown), i.key_pressed(egui::Key::ArrowUp), i.key_pressed(egui::Key::Enter)));
+            let esc = crate::framework::escape_pressed(ui.ctx());
             if down {
                 sel = (sel + 1).min(items.len().saturating_sub(1));
             }
@@ -174,7 +173,9 @@ pub fn palette(app: &mut SlideApp, ctx: &egui::Context) {
             });
         });
     if let Some(id) = run {
-        let _ = app.run(&id, json!({}));
+        if !app.request_system_paste(&id, &json!({})) {
+            let _ = app.run(&id, json!({}));
+        }
         close = true;
     }
     if !close {

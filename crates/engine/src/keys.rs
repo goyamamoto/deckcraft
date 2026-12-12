@@ -175,6 +175,8 @@ impl Session {
             "end" => "End",
             "tab" => "Tab",
             "space" | " " => "Space",
+            // Ctrl+Shift+= reaches us as the shifted character, `+`; shortcuts are written with `=`.
+            "+" if mods.shift => "=",
             _ => k,
         };
         let found = crate::command_specs().iter().find(|c| c.shortcut.is_some_and(|s| shortcut_matches(s, key_name, mods))).map(|c| c.id);
@@ -295,6 +297,14 @@ impl Session {
         self.execute("text.edit", &json!({"id": id}))?;
         self.execute("text.selectAll", &json!({}))?;
         Ok(true)
+    }
+
+    /// Whether Tab has something to do here: text is being edited (it indents, types a tab or goes to the next table
+    /// cell), or the slide has an object after the selected one. Past the last object it has nothing left to select.
+    pub fn tab_has_work(&self) -> bool {
+        let Some(st) = self.active() else { return false };
+        let last = st.shapes().iter().rev().find(|s| !s.hidden).map(|s| s.id);
+        st.selection.text.is_some() || (last.is_some() && st.selection.shapes.first().copied() != last)
     }
 
     fn cycle_selection(&mut self, forward: bool) -> Result<()> {

@@ -11,9 +11,10 @@ use super::{
     thumbs, toast, uifonts, window_salt, windows,
 };
 
-mod clipboard;
+pub(crate) mod clipboard;
 mod commands;
 mod control;
+mod document_focus;
 pub(crate) mod files;
 mod frame;
 mod ime;
@@ -24,6 +25,7 @@ mod window_host;
 
 #[cfg(test)]
 pub(crate) use clipboard::{OBJECTS_MARKER, system_clipboard_text};
+pub(crate) use document_focus::DocumentFocus;
 #[cfg(test)]
 pub(crate) use files::web_image_files;
 pub use keys::key_name;
@@ -59,6 +61,7 @@ impl SlideApp {
             reuse_target: None,
             media: media::MediaHost::new(audio_out),
             status: None,
+            standing_status: None,
             opening: None,
             toast: None,
             fonts_noted: Default::default(),
@@ -72,6 +75,7 @@ impl SlideApp {
             synthetic_generation: 0,
             synthetic_target: None,
             synthetic_focus: None,
+            document_focus: DocumentFocus::default(),
             synthetic_injected_time: None,
             ribbon_scroll: HashMap::new(),
             show_instance: 0,
@@ -89,7 +93,10 @@ impl SlideApp {
             print_previews: files::PrintPreviews::default(),
             #[cfg(not(target_arch = "wasm32"))]
             updates_rt: updates_ui::Runtime::default(),
+            framework_dialogs: craft_ui::dialog::DialogHost::new(),
+            framework_host: crate::framework::host(),
             pending_copy: None,
+            paste_request: None,
             capture: capture::Capture::default(),
             styled: false,
             restyle: true,
@@ -142,6 +149,17 @@ impl SlideApp {
     /// MCP read it) and translated when painted ([`i18n::message`]: an `@msg` row or template).
     pub fn set_status(&mut self, msg: impl Into<String>) {
         self.status = Some((msg.into(), now_ms()));
+    }
+
+    /// Set the notice shown whenever there is no fresh status message (see [`Self::shown_status`]).
+    pub fn set_standing_status(&mut self, msg: impl Into<String>) {
+        self.standing_status = Some(msg.into());
+    }
+
+    /// What the status bar and the start screen show: the fresh status message, or else the
+    /// standing notice.
+    pub fn shown_status(&mut self) -> Option<String> {
+        self.fresh_status().or_else(|| self.standing_status.clone())
     }
 
     /// Turn on the automatic check for a newer release at start-up (desktop shell only; tests and
@@ -316,6 +334,7 @@ impl SlideApp {
         let ctx = ui.ctx().clone();
         self.ime_frame_viewport = Some(ctx.viewport_id());
         self.ime_pending = None;
+        let document_before = self.document_focus.drawn.take();
         if !self.ui_setup(&ctx) {
             // This pass is discarded for the new fonts. The input events were already consumed
             // by egui, so keep them queued for the next frame instead of silently losing them.
@@ -385,11 +404,13 @@ impl SlideApp {
                 }
             }
         });
+        self.finish_document(&ctx, document_before);
         toast::note_missing_fonts(self);
         toast::show(self, &ctx);
         dialogs::show(self, &ctx);
         #[cfg(not(target_arch = "wasm32"))]
         updates_ui::show(self, &ctx);
+        self.framework_dialogs.run(ui);
         menus::palette(self, &ctx);
         for url in std::mem::take(&mut self.pending_urls) {
             ctx.open_url(egui::OpenUrl::new_tab(url));

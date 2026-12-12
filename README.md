@@ -189,10 +189,13 @@ dictionary or single window state. The Nightly app is started only by ArtCraft L
 fenced against every stable data and install folder, so a Nightly window cannot fall back to
 stable state. Nightly is managed by the Launcher and does not self-update.
 
-On Linux, every Nightly format starts through the same launcher
-(`packaging/linux/nightly-launch.sh`): the `.tar.gz` and AppImage, the deb/rpm package, the Flatpak
-and the Arch handoff all pass `--launch-profile nightly-v1 --profile-root <dir> -- <files>` to the
-GUI, so an unpacked or distro-installed copy is isolated without the Launcher.
+On Linux, the plain nightly `.tar.gz` starts through the canonical shared launcher template
+(`packaging/linux/nightly-launch.sh`, rendered from `craft-common-actions`'s
+`scripts/nightly-launcher.sh.in`): `deckcraft` starts `deckcraft-bin` beside it on the nightly-v1
+profile under the Nightly package identity. The distro formats keep their own launcher
+(`packaging/linux/nightly-package-launch.sh`) and their own profile folder; the AppImage, the deb/rpm
+package, the Flatpak and the Arch handoff all pass `--launch-profile nightly-v1 --profile-root <dir>
+-- <files>` to the GUI, so an unpacked or distro-installed copy is isolated without the Launcher.
 
 The channel's packaging lives in `packaging/nightly-common.sh`, `packaging/{linux,macos,windows}/nightly*`
 and `.github/workflows/nightly*.yml`. The producer and signer workflows are registered and can be
@@ -254,7 +257,7 @@ DirectX 12 shaders are compiled with FXC, which is part of Windows, so no `dxcom
 
 | Build | File | Notes |
 |---|---|---|
-| App, universal (Apple silicon + Intel) | `deckcraft-<ver>-macos-universal.dmg` | Signed and notarized |
+| App, universal (Apple silicon + Intel) | `deckcraft-<ver>-macos-universal.dmg` | Signed and notarized; `DeckCraft.app/Contents/MacOS/deckcraft-cli` is the command-line tool |
 | Command-line tool, universal | `deckcraft-cli-<ver>-macos-universal.zip` | Signed and notarized |
 
 ### Linux
@@ -306,9 +309,13 @@ ALSA headers).
 
 ### FreeBSD
 
+Prebuilt FreeBSD archives require FreeBSD 15.1 or later. They are built against
+FreeBSD 15.1-STABLE; older FreeBSD releases are not supported by these binaries.
+
 | Build | File |
 |---|---|
 | x86_64 | `deckcraft-<ver>-freebsd-x86_64.tar.gz` |
+| aarch64 (ARM64) | `deckcraft-<ver>-freebsd-aarch64.tar.gz` |
 
 ### Web (WebAssembly)
 

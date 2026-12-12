@@ -7,7 +7,9 @@ pub(super) fn context_menu(app: &mut SlideApp, resp: &egui::Response) {
     {
         app.session.tool.edit_vertex = Some((path, index));
     }
-    resp.context_menu(|ui| {
+    // Real clicks only: with the canvas focused, egui's own context menu would close on Enter and Space.
+    let open = if resp.secondary_clicked() { Some(true) } else { resp.clicked_by(egui::PointerButton::Primary).then_some(false) };
+    egui::Popup::context_menu(resp).open_memory(open.map(egui::SetOpenCommand::Bool)).show(|ui| {
         let editing = app.session.active().and_then(|d| app.session.tool.editing_points(d).and_then(|id| d.shape(id).cloned()));
         if let Some(sh) = editing {
             edit_points_menu(app, ui, &sh);
@@ -20,7 +22,9 @@ pub(super) fn context_menu(app: &mut SlideApp, resp: &egui::Response) {
         let has_sel = app.session.active().is_some_and(|d| !d.selection.shapes.is_empty());
         for (l, id) in [("Cut", "edit.cut"), ("Copy", "edit.copy"), ("Paste", "edit.paste")] {
             if ui.add_enabled(crate::ribbon::enabled(app, id), egui::Button::new(tl!(l))).clicked() {
-                let _ = app.run(id, json!({}));
+                if !app.request_system_paste(id, &json!({})) {
+                    let _ = app.run(id, json!({}));
+                }
                 ui.close();
             }
         }

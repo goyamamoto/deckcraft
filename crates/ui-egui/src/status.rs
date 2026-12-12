@@ -32,7 +32,7 @@ pub fn status_bar(app: &mut SlideApp, ui: &mut Ui) {
         let lang_name = shown_language_name(ui.ctx(), &lang);
         let name = if no_proof { crate::i18n::fmt(tl!("{language} (not checked)"), &[("language", &lang_name)]) } else { lang_name };
         // Transient status message: kept in English (the control channel reads it), shown translated.
-        let msg = app.fresh_status();
+        let msg = app.shown_status();
         let mut right = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(Rect::from_min_max(rect.min, pos2(rect.max.x - 8.0, rect.max.y)))
@@ -375,7 +375,7 @@ mod tests {
         app.session.execute("format.language", &json!({"lang": "en-US-x-a-very-long-private-use-tag"})).unwrap();
         app.ui.notes = false;
         let size = egui::vec2(700.0, 800.0);
-        let mut h = Harness::builder().with_size(size).build_ui_state(
+        let mut h = Harness::builder().with_context_setup(crate::framework::install_headless).with_size(size).build_ui_state(
             |ui, app: &mut SlideApp| {
                 app.logic(ui.ctx());
                 app.ui(ui);
@@ -425,7 +425,7 @@ mod tests {
     /// hear which view button is on, and read the slide counter and the status message.
     #[test]
     fn status_bar_controls_have_names() {
-        let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
+        let mut h = Harness::builder().with_context_setup(crate::framework::install_headless).with_size(egui::vec2(1200.0, 800.0)).build_ui_state(
             |ui, app: &mut SlideApp| {
                 app.logic(ui.ctx());
                 app.ui(ui);

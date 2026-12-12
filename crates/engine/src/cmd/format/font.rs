@@ -591,7 +591,12 @@ fn font_edits(p: &Value) -> Result<FontEdits> {
     // The dialog's two boxes set one font each, as PowerPoint's Latin text font and Asian text
     // font boxes do (only the ribbon's font box applies an East Asian family to both).
     let family = font_name(p, "format.fontDialog", "family")?;
-    let east_asian = east_asian_param(p, "format.fontDialog")?;
+    // The dialog's own parameters give "" for no Asian text font; sent back unchanged, it sets none.
+    let east_asian = if p.get("eastAsian").and_then(Value::as_str).is_some_and(|v| v.trim().is_empty()) {
+        None
+    } else {
+        east_asian_param(p, "format.fontDialog")?
+    };
     let size = match p.get("size") {
         None => None,
         Some(v) => {
@@ -664,23 +669,39 @@ fn font_edits(p: &Value) -> Result<FontEdits> {
 fn color_command_value(c: &deckcraft_model::ColorRef) -> Value {
     use deckcraft_model::ColorBase;
     let mut o = serde_json::Map::new();
-    for m in &c.mods {
-        if let Some(v) = m.value() {
-            o.insert(m.xml_name().to_string(), json!(v));
-        }
+    // An ordered list, so the order of the transforms and repeated ones such as `[inv, inv]` are kept.
+    if !c.mods.is_empty() {
+        o.insert("mods".into(), json!(c.mods));
     }
-    match &c.base {
-        ColorBase::Rgb { rgb } if o.is_empty() => json!(format!("#{}", rgb.hex())),
+    // `#RRGGBB`, or `#RRGGBBAA` for a color that is not opaque.
+    let hex = |c: &deckcraft_color::Rgba| if c.a == 255 { format!("#{}", c.hex()) } else { format!("#{}{:02X}", c.hex(), c.a) };
+    // A preset or system name that `color_value` does not know (kept from an opened file) is given as
+    // the color it is drawn with, so a caller that sends this `color` back gets a valid color. The
+    // Font dialog sends no `color` when its Color field is untouched, so the run keeps the stored name.
+    let base = match &c.base {
+        ColorBase::Preset { name } if !deckcraft_color::is_preset_name(name) => ColorBase::Rgb { rgb: deckcraft_color::Rgba::BLACK },
+        ColorBase::System { name, last } if !deckcraft_color::is_system_name(name) => ColorBase::Rgb { rgb: *last },
+        b => b.clone(),
+    };
+    match &base {
+        ColorBase::Rgb { rgb } if o.is_empty() => json!(hex(rgb)),
         ColorBase::Rgb { rgb } => {
-            o.insert("rgb".into(), json!(format!("#{}", rgb.hex())));
+            o.insert("rgb".into(), json!(hex(rgb)));
             Value::Object(o)
         }
         ColorBase::Scheme { slot } => {
             o.insert("scheme".into(), json!(slot.xml_name()));
             Value::Object(o)
         }
-        ColorBase::Preset { name } => json!(name),
-        ColorBase::System { last, .. } => json!(format!("#{}", last.hex())),
+        ColorBase::Preset { name } => {
+            o.insert("preset".into(), json!(name));
+            Value::Object(o)
+        }
+        ColorBase::System { name, last } => {
+            o.insert("system".into(), json!(name));
+            o.insert("last".into(), json!(hex(last)));
+            Value::Object(o)
+        }
     }
 }
 
@@ -765,6 +786,11 @@ fn font_dialog_params(s: &Session) -> Value {
 
 pub(super) fn font_dialog(s: &mut Session, p: &Value) -> Result<Value> {
     let edits = font_edits(p)?;
+    // An empty Asian text font beside other fields is the dialog's own "none" sent back (font_edits
+    // skips it); on its own it sets nothing and is refused rather than opening the dialog.
+    if edits.is_empty() && p.get("eastAsian").and_then(Value::as_str).is_some() {
+        return Err(bad("format.fontDialog", "`eastAsian` must be 1-200 characters"));
+    }
     if edits.is_empty() {
         s.ui_requests.push(crate::UiRequest::Dialog { id: "font".into(), params: font_dialog_params(s) });
         return ok();

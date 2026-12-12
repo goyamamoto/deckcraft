@@ -223,7 +223,7 @@ fn size_tab(app: &mut SlideApp, ui: &mut Ui, sh: &deckcraft_model::Shape, x: dec
             // The origin the position is measured from: "Center" is the place, not an alignment.
             let (from, corner, middle) = (tl!("From"), tl!("Top Left Corner"), tc("position", "Center"));
             ui.add_sized(vec2(90.0, 20.0), egui::Label::new(from));
-            let combo = craft_ui::ComboBox::from_id_salt("fmt-origin").selected_text(if center { middle } else { corner }).show_ui(ui, |ui| {
+            let combo = egui::ComboBox::from_id_salt("fmt-origin").selected_text(if center { middle } else { corner }).show_ui(ui, |ui| {
                 ui.selectable_value(&mut center, false, corner);
                 ui.selectable_value(&mut center, true, middle);
             });
@@ -504,7 +504,7 @@ fn text_direction_combo(app: &mut SlideApp, ui: &mut Ui, current: &str) {
     let mut pick = None;
     ui.horizontal(|ui| {
         let l = ui.label(tl!("Text direction"));
-        craft_ui::ComboBox::from_id_salt("format_text_direction")
+        egui::ComboBox::from_id_salt("format_text_direction")
             .selected_text(crate::ribbon::direction_label(shown))
             .width(180.0)
             .show_ui(ui, |ui| {
@@ -528,7 +528,7 @@ fn line_choice(app: &mut SlideApp, ui: &mut Ui, label: &str, key: &str, current:
     ui.horizontal(|ui| {
         let field = ui.add_sized(vec2(90.0, 20.0), egui::Label::new(tl!(label)));
         let shown = items.iter().find(|(_, v)| *v == current).map_or(current, |(l, _)| *l);
-        let combo = craft_ui::ComboBox::from_id_salt(("fmt-line", key)).selected_text(tl!(shown)).width(120.0).show_ui(ui, |ui| {
+        let combo = egui::ComboBox::from_id_salt(("fmt-line", key)).selected_text(tl!(shown)).width(120.0).show_ui(ui, |ui| {
             for (l, v) in items {
                 if ui.selectable_label(*v == current, tl!(l)).clicked() {
                     run(app, "shape.line", json!({key: v}));
@@ -691,7 +691,7 @@ fn picture_fill_options(app: &mut SlideApp, ui: &mut Ui, id: u32, pf: &deckcraft
                 ui.horizontal(|ui| {
                     let field = ui.add_sized(vec2(90.0, 20.0), egui::Label::new(tl!(label)));
                     let shown = opts.iter().find(|(k, _)| k == cur).map_or(opts[0].1, |(_, l)| *l);
-                    let combo = craft_ui::ComboBox::from_id_salt(("picfill", id, key)).selected_text(tc(context, shown)).show_ui(ui, |ui| {
+                    let combo = egui::ComboBox::from_id_salt(("picfill", id, key)).selected_text(tc(context, shown)).show_ui(ui, |ui| {
                         for (k, l) in opts {
                             if ui.selectable_label(*k == cur.as_str(), tc(context, l)).clicked() {
                                 run(app, "shape.fill", json!({"pictureProps": {key: k}}));
@@ -749,7 +749,7 @@ fn preset_shown(name: &str) -> String {
 fn three_d_combo(app: &mut SlideApp, ui: &mut Ui, id: u32, label: &str, key: &str, cur: &str, options: &[&str]) {
     ui.horizontal(|ui| {
         let field = ui.add_sized(vec2(90.0, 20.0), egui::Label::new(tl!(label)));
-        let combo = craft_ui::ComboBox::from_id_salt(("3d", id, key)).selected_text(preset_shown(cur)).width(170.0).show_ui(ui, |ui| {
+        let combo = egui::ComboBox::from_id_salt(("3d", id, key)).selected_text(preset_shown(cur)).width(170.0).show_ui(ui, |ui| {
             for o in options {
                 if ui.selectable_label(*o == cur, preset_shown(o)).clicked() {
                     run(app, "shape.effects", json!({"threeD": {key: o}}));

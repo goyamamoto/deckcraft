@@ -79,4 +79,8 @@ pub struct Services {
     /// Work that must finish on a clean quit. `eframe::App::on_exit` takes and runs it once: on
     /// macOS ⌘Q ends the process inside AppKit's terminate, so nothing after `run_native` runs.
     pub at_exit: Option<Box<dyn FnOnce()>>,
+    /// Ask the window to paste the system clipboard (desktop: egui's `RequestPaste`). The text
+    /// arrives as egui's `Paste` event, as with Ctrl+V, so Paste on the ribbon and in the menus
+    /// pastes what the keyboard would (#2128). Without it they paste the session's own clipboard.
+    pub request_paste: Option<Box<dyn FnMut()>>,
 }

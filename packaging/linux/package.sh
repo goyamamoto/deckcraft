@@ -117,7 +117,7 @@ if has tar; then
     # bin/deckcraft-bin), because the binary alone refuses to run without a launch profile.
     install -Dm755 "$WORK/tar/$BASENAME/bin/deckcraft" "$WORK/tar/$BASENAME/bin/deckcraft-bin"
     rm -f "$WORK/tar/$BASENAME/bin/deckcraft"
-    install -Dm755 "$HERE/nightly-launch.sh" "$WORK/tar/$BASENAME/bin/deckcraft-nightly"
+    install -Dm755 "$HERE/nightly-package-launch.sh" "$WORK/tar/$BASENAME/bin/deckcraft-nightly"
     TAR_DESK="$WORK/tar/$BASENAME/share/applications/$APP_ID.desktop"
     sed -e "s#^Exec=deckcraft\([[:space:]]\|$\)#Exec=deckcraft-nightly\1#" \
         -e "s|^TryExec=deckcraft$|TryExec=deckcraft-nightly|" \
@@ -151,6 +151,7 @@ if has deb || has rpm; then
   export NFPM_NAME="deckcraft"
   export NFPM_BIN="deckcraft"
   export NFPM_CLI="deckcraft-cli"
+  NFPM_DESK_ID="$APP_ID"
   if [[ "$IS_NIGHTLY" = 1 ]]; then
     NIGHTLY_DESK_ID="$APP_ID.nightly-v1"
     NIGHTLY_ICON="$ROOT/assets/app-icon/deckcraft-nightly.png"
@@ -158,13 +159,14 @@ if has deb || has rpm; then
     export NFPM_NAME="deckcraft-nightly"
     export NFPM_BIN="deckcraft-nightly"
     export NFPM_CLI="deckcraft-nightly-cli"
+    NFPM_DESK_ID="$NIGHTLY_DESK_ID"
     NFPM_STAGE="$WORK/nfpm-root"
     rm -rf "$NFPM_STAGE"
     cp -R "$STAGE" "$NFPM_STAGE"
     # The GUI keeps its name under /usr/lib; /usr/bin/deckcraft-nightly is the launcher, whose
     # /usr/bin gate is what reaches that fixed path (the same file as the tar and AppImage use).
     install -Dm755 "$NFPM_STAGE/usr/bin/deckcraft" "$NFPM_STAGE/usr/lib/deckcraft-nightly/deckcraft"
-    install -Dm755 "$HERE/nightly-launch.sh" "$NFPM_STAGE/usr/bin/$NFPM_BIN"
+    install -Dm755 "$HERE/nightly-package-launch.sh" "$NFPM_STAGE/usr/bin/$NFPM_BIN"
     rm -f "$NFPM_STAGE/usr/bin/deckcraft"
     mv "$NFPM_STAGE/usr/bin/deckcraft-cli" "$NFPM_STAGE/usr/bin/$NFPM_CLI"
     mv "$NFPM_STAGE/usr/share/doc/deckcraft" "$NFPM_STAGE/usr/share/doc/$NFPM_NAME"
@@ -192,8 +194,12 @@ if has deb || has rpm; then
   DROP_LIB_TREE=
   # shellcheck disable=SC2016
   [[ -d "$NFPM_STAGE/usr/lib" ]] || DROP_LIB_TREE='\|^  - src: \${STAGE}/usr/lib/|,+2d;'
+  # nfpm refuses a named file that isn't staged, and a Nightly stages no mime file.
+  DROP_MIME=
   # shellcheck disable=SC2016
-  sed "${DROP_LIB_TREE}s|\${STAGE}|$NFPM_STAGE|g;s|\${NFPM_BIN}|$NFPM_BIN|g;s|\${NFPM_CLI}|$NFPM_CLI|g" "$HERE/nfpm.yaml" >"$WORK/nfpm.yaml"
+  [[ -d "$NFPM_STAGE/usr/share/mime" ]] || DROP_MIME='\|^  - src: \${STAGE}/usr/share/mime/|,+1d;'
+  # shellcheck disable=SC2016
+  sed "${DROP_LIB_TREE}${DROP_MIME}s|\${STAGE}|$NFPM_STAGE|g;s|\${NFPM_BIN}|$NFPM_BIN|g;s|\${NFPM_CLI}|$NFPM_CLI|g;s|\${NFPM_DESK_ID}|$NFPM_DESK_ID|g;s|\${NFPM_NAME}|$NFPM_NAME|g" "$HERE/nfpm.yaml" >"$WORK/nfpm.yaml"
   for fmt in deb rpm; do
     if has "$fmt"; then (cd "$ROOT" && nfpm package -f "$WORK/nfpm.yaml" -p "$fmt" -t "$DIST/$BASENAME.$fmt"); fi
   done
@@ -227,8 +233,8 @@ if has appimage; then
     # read it.
     install -Dm755 "$APPDIR/usr/bin/deckcraft" "$APPDIR/usr/bin/deckcraft-bin"
     rm -f "$APPDIR/usr/bin/deckcraft"
-    install -Dm755 "$HERE/nightly-launch.sh" "$APPDIR/AppRun"
-    install -Dm755 "$HERE/nightly-launch.sh" "$APPDIR/usr/bin/deckcraft-nightly"
+    install -Dm755 "$HERE/nightly-package-launch.sh" "$APPDIR/AppRun"
+    install -Dm755 "$HERE/nightly-package-launch.sh" "$APPDIR/usr/bin/deckcraft-nightly"
   else
     ln -s usr/bin/deckcraft "$APPDIR/AppRun"
   fi
