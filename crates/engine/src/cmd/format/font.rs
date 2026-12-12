@@ -591,7 +591,12 @@ fn font_edits(p: &Value) -> Result<FontEdits> {
     // The dialog's two boxes set one font each, as PowerPoint's Latin text font and Asian text
     // font boxes do (only the ribbon's font box applies an East Asian family to both).
     let family = font_name(p, "format.fontDialog", "family")?;
-    let east_asian = east_asian_param(p, "format.fontDialog")?;
+    // The dialog's own parameters give "" for no Asian text font; sent back unchanged, it sets none.
+    let east_asian = if p.get("eastAsian").and_then(Value::as_str).is_some_and(|v| v.trim().is_empty()) {
+        None
+    } else {
+        east_asian_param(p, "format.fontDialog")?
+    };
     let size = match p.get("size") {
         None => None,
         Some(v) => {
@@ -781,6 +786,11 @@ fn font_dialog_params(s: &Session) -> Value {
 
 pub(super) fn font_dialog(s: &mut Session, p: &Value) -> Result<Value> {
     let edits = font_edits(p)?;
+    // An empty Asian text font beside other fields is the dialog's own "none" sent back (font_edits
+    // skips it); on its own it sets nothing and is refused rather than opening the dialog.
+    if edits.is_empty() && p.get("eastAsian").and_then(Value::as_str).is_some() {
+        return Err(bad("format.fontDialog", "`eastAsian` must be 1-200 characters"));
+    }
     if edits.is_empty() {
         s.ui_requests.push(crate::UiRequest::Dialog { id: "font".into(), params: font_dialog_params(s) });
         return ok();

@@ -213,21 +213,32 @@ pub fn decode_text(bytes: &[u8]) -> String {
     decode_text_in(bytes, deckcraft_fonts::default_cjk_locale())
 }
 
+/// UTF-16 code units in `bytes`: each unpaired surrogate and an odd trailing byte become one
+/// U+FFFD, as upstream's outline import decodes them (#2406).
+fn decode_utf16(bytes: &[u8], decode: fn([u8; 2]) -> u16) -> String {
+    let (chunks, tail) = bytes.as_chunks::<2>();
+    let mut out: String = char::decode_utf16(chunks.iter().copied().map(decode)).map(|r| r.unwrap_or(char::REPLACEMENT_CHARACTER)).collect();
+    if !tail.is_empty() {
+        out.push(char::REPLACEMENT_CHARACTER);
+    }
+    out
+}
+
 /// [`decode_text`] with `east_asian` as the East Asian editing language.
 pub fn decode_text_in(bytes: &[u8], east_asian: Option<deckcraft_fonts::CjkLocale>) -> String {
     use deckcraft_fonts::CjkLocale;
-    use encoding_rs::{BIG5, EUC_KR, GBK, SHIFT_JIS, UTF_16BE, UTF_16LE, WINDOWS_1252};
+    use encoding_rs::{BIG5, EUC_KR, GBK, SHIFT_JIS, WINDOWS_1252};
     if let Some(rest) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
         return String::from_utf8_lossy(rest).into_owned();
     }
     if let Some(rest) = bytes.strip_prefix(&[0xFF, 0xFE]) {
-        return UTF_16LE.decode_without_bom_handling(rest).0.into_owned();
+        return decode_utf16(rest, u16::from_le_bytes);
     }
     if let Some(rest) = bytes.strip_prefix(&[0xFE, 0xFF]) {
-        return UTF_16BE.decode_without_bom_handling(rest).0.into_owned();
+        return decode_utf16(rest, u16::from_be_bytes);
     }
     if let Some(le) = unmarked_utf16(bytes) {
-        return if le { UTF_16LE } else { UTF_16BE }.decode_without_bom_handling(bytes).0.into_owned();
+        return decode_utf16(bytes, if le { u16::from_le_bytes } else { u16::from_be_bytes });
     }
     if let Ok(s) = std::str::from_utf8(bytes) {
         return s.to_string();
