@@ -2,6 +2,7 @@
 
 **Stage: alpha** · next: beta, ~20 points and ~120–210 h away
 
+> **Last reviewed:** 2026-11-04 · **Last updated:** 2026-12-12 · **Change:** trivial (upstream merged through v0.20.0 and main 03365c2d, the last commit before the craft-ui port #2449, which this fork does not take yet; later upstream fixes that do not depend on the port are cherry-picked, and the UI halves of #1345, #2128, #2158 and #1668 come from their pre-port commits; parity scores unchanged) · **Target:** Microsoft PowerPoint for Mac 16.113 (Microsoft 365)
 > **Last reviewed:** 2026-11-04 · **Last updated:** 2026-11-15 · **Change:** trivial (Paste on the ribbon and in the menus pastes the system clipboard as Ctrl+V does, #2128; parity scores unchanged) · **Target:** Microsoft PowerPoint for Mac 16.113 (Microsoft 365)
 > **Last reviewed:** 2026-11-04 · **Last updated:** 2026-11-11 · **Change:** trivial (slide-list entries with missing relationships are reported as lost slides and open as repaired copies; the Opus decoder and the Ogg, MP4 and Matroska demuxers come from craft-libs; parity scores unchanged) · **Target:** Microsoft PowerPoint for Mac 16.113 (Microsoft 365)
 > **Last reviewed:** 2026-11-04 · **Last updated:** 2026-12-06 · **Change:** trivial (legacy Intel Mac startup uses craft-gpu's shared indirect-validation workaround, #2146; Apple silicon under Rosetta retains validation; parity scores unchanged) · **Target:** Microsoft PowerPoint for Mac 16.113 (Microsoft 365)
@@ -396,13 +397,14 @@ unmerged dependency revision is pinned here.
 
 | Date | Change | Summary |
 |---|---|---|
-| 2026-11-15 | trivial | Progress log: menu and ribbon Paste use the system clipboard (#2128); parity scores unchanged |
+| 2026-12-12 | trivial | Upstream merged through v0.20.0 (main 03365c2d, before the craft-ui port) plus the post-port fixes that do not need it; scores unchanged |
 | 2026-12-06 | trivial | Legacy Intel Mac startup uses shared craft-gpu configuration (#2146), retaining validation on Apple silicon under Rosetta; parity scores unchanged |
 | 2026-11-30 | trivial | Progress log: opaque automatic hyperlink ink (#2345); scores unchanged |
 | 2026-11-26 | trivial | Upstream merged through main 02f7fcdf (Nightly flavor with the window host); change-log rows the 2026-11-21 merge displaced restored; scores unchanged |
 | 2026-11-21 | trivial | Upstream merged through main 6ebac8b9 (after Release 0.19.0); PPTX and metafiles through the craft-libs fork with the Japanese additions; scores unchanged |
 | 2026-11-20 | trivial | Progress log: WMF scale and offset mapping records (#2069); scores unchanged |
 | 2026-11-16 | trivial | Progress log: export all slides as PNG or JPEG from the File tab (#2019); scores unchanged |
+| 2026-11-15 | trivial | Progress log: menu and ribbon Paste use the system clipboard (#2128); parity scores unchanged |
 | 2026-11-15 | trivial | Progress log: animated GIFs keep every frame (#873); parity scores unchanged |
 | 2026-11-15 | trivial | v0.19.0 version preparation; Diagram and Decorative Text naming (#1981) scoped to DeckCraft's own labels — the PowerPoint-matching empty-placeholder prompt still reads "Click icon to add SmartArt graphic" and saved control-channel identifiers keep their keys; wasm32 fix (#1954); control-protocol reference fix (#2132); parity scores unchanged |
 | 2026-11-14 | trivial | Progress log: a slide the show advances to again plays its animations again (#2090); parity scores unchanged |
