@@ -288,8 +288,11 @@ fn jis_equals_and_plus_shortcuts() {
     key(&mut h, Key::Plus, Key::Equals, cmd_shift);
     assert!(!superscript(&mut h), "US Cmd+Shift+= toggles Superscript off again");
     key(&mut h, Key::Equals, Key::Minus, cmd_shift);
-    assert!(h.state().ui.zoom.is_some(), "JIS Cmd+Shift+- (=) zooms in like Cmd+=");
+    // JIS Cmd+Shift+- types `=`, so it is Cmd+=: Subscript while something is selected (#1926).
+    let subscript = h.state_mut().session.execute("format.state", &json!({})).unwrap()["subscript"] == true;
+    assert!(subscript, "JIS Cmd+Shift+- (=) is Cmd+=, Subscript with a selection");
     assert!(!superscript(&mut h), "and is not Superscript");
+    assert_eq!(h.state().ui.zoom, None, "and doesn't zoom");
 }
 
 // Measurement units chosen in Preferences (#1326): centimetres or inches whatever the region.
