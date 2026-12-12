@@ -664,9 +664,6 @@ impl Exporter<'_> {
                 ..Default::default()
             }));
             let skew = if visible && run.fake_italic { Affine::new([1.0, 0.0, -0.2, 1.0, 0.0, 0.0]) } else { Affine::IDENTITY };
-            let advance = |gi: usize, g: &(u32, f64, f64)| {
-                run.glyphs.get(gi + 1).map_or(g.1 + run.face.advance(g.0) * run.size / run.face.upem.max(1.0), |nx| nx.1) - g.1
-            };
             if run.upright {
                 // One glyph at a time, each turned about the centre of its em box.
                 for (gi, g) in run.glyphs.iter().enumerate() {

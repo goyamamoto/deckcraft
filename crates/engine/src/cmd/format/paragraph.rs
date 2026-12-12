@@ -289,7 +289,23 @@ pub(super) fn paragraph(s: &mut Session, p: &Value) -> Result<Value> {
             ),
         ));
     }
-    require_any(p, "format.paragraph", &["align", "indentLeft", "indentFirst", "spaceBefore", "spaceAfter", "lineSpacing", "lineSpacingPt", "eaLnBrk", "latinLnBrk", "hangingPunct", "fontAlgn"])?;
+    require_any(
+        p,
+        "format.paragraph",
+        &[
+            "align",
+            "indentLeft",
+            "indentFirst",
+            "spaceBefore",
+            "spaceAfter",
+            "lineSpacing",
+            "lineSpacingPt",
+            "eaLnBrk",
+            "latinLnBrk",
+            "hangingPunct",
+            "fontAlgn",
+        ],
+    )?;
     let a = str_param(p, "align").map(|a| parse_align("format.paragraph", a)).transpose()?;
     let ml = f64_param(p, "indentLeft");
     let ind = f64_param(p, "indentFirst");

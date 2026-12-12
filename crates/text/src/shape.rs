@@ -310,7 +310,9 @@ fn shape_cells(
     let up = |i: usize| cells.get(i).is_some_and(|c| c.upright);
     let obj = |i: usize| char_object.get(i).copied().flatten();
     let sym = |i: usize| styles.get(char_style.get(i).copied().unwrap_or(0)).and_then(|st| st.sym.as_deref());
-    let key = |i: usize| (levels.get(i).copied(), char_face.get(i).copied(), scripts.get(i).map(|s| s.0), upper(i), lang(i), kern(i), up(i), obj(i), sym(i));
+    let key = |i: usize| {
+        (levels.get(i).copied(), char_face.get(i).copied(), scripts.get(i).map(|s| s.0), upper(i), lang(i), kern(i), up(i), obj(i), sym(i))
+    };
     let mut items: Vec<(usize, usize)> = Vec::new();
     let mut a = 0;
     while a < n {

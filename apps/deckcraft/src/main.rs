@@ -26,9 +26,9 @@ mod control_server;
 mod display;
 #[cfg(any(target_os = "windows", test))]
 mod graphics;
-mod launch_profile;
 #[cfg(any(target_os = "macos", test))]
 mod install_location;
+mod launch_profile;
 mod logging;
 #[cfg(target_os = "macos")]
 mod mac_menu;

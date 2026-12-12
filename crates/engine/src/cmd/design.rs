@@ -28,8 +28,8 @@ use master_view::{
 };
 pub use master_view::{handout_placeholder, notes_placeholder};
 use slide_background::{background, hide_bg_graphics};
-pub use slide_setup::{civil, date_field_text, date_field_text_in, today};
 use slide_setup::{ShapeScale, cell_default_sizes, header_footer, scale_shapes, slide_size};
+pub use slide_setup::{civil, date_field_text, date_field_text_in, today};
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
